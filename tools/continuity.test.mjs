@@ -662,9 +662,9 @@ async function withRouteServer(resource, run) {
   }
 }
 
-test('打包：package.json 1.1.0 且 files 带上两个新模块', async () => {
+test('打包：package.json 1.2.0 且 files 带上两个新模块', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
-  assert.equal(pkg.version, '1.1.0')
+  assert.equal(pkg.version, '1.2.0')
   for (const file of ['lib/butler-continuity.js', 'lib/butler-state.js']) {
     assert.ok(pkg.files.includes(file), 'files 必须带 ' + file + '，否则安装副本缺文件')
   }

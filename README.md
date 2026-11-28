@@ -54,6 +54,31 @@
 
 ---
 
+## 1.2.0 中栏渲染路径：桌面自绘 Markdown 视图 · 网页官方 iframe · 网络路线偏好
+
+> 目标：让大管家中栏在**桌面壳与网页版**都能用——桌面壳改用自绘 Markdown 会话视图（输入框始终可用），
+> 网页版保留官方同源 iframe 视图；同时新增「网络连接路线偏好」API 与真机诊断通道。
+
+- **桌面壳（Electron `dsh-app:` 自定义协议）不支持内嵌官方会话视图**：官方 boot 由 preload 只在主框架注入，
+  iframe 内 React 不会启动 → 桌面端改为**自绘会话视图**：Markdown 渲染（粗体/斜体/行内代码/围栏代码/标题/
+  列表/引用/链接；先 `esc()` 转义再做极简 Markdown，防注入）、输入框始终可用、降级原因直白展示 + 重试按钮。
+- **网页版**：仍保留官方同源 iframe 视图（boot 由 Host 注入，可用），沿用去壳 / 首屏定位 / 切会话校验 /
+  8 秒超时降级回自绘视图。
+- **修复**：加载态「输入框为 0」的空窗、桌面 25 秒白等 → 桌面协议判定后**立刻**走自绘视图，不再干等 iframe。
+- **新增** `GET|POST api/butler/route` 网络连接路线偏好 API：偏好落盘
+  `$DSH_HOME/dsh-html-panel/route-prefs.json`（schema 校验、原子写、只写这一处），承载层按偏好选路、
+  不可用自动回退；GET 只读快照（含每设备 managed/actual 实况）。**设置界面在下一版**，本版只提供 API。
+- **新增真机诊断通道**：`localStorage["dshhp:diag"]` 记录最近诊断事件，配 `tools/diag-export.mjs`
+  （真机无 CDP 时唯一的现场回传路径）与 `tools/diag-selftest.mjs` 自检；真机自检属性见
+  `<html data-dshhp-origin|frame-src|official|official-reason|inputs>`。
+- 工具与测试：`check-page` 297 项、`tools/cdp-official.mjs` 105 项真机 e2e、`node --test` 295、
+  `func-audit` 17。
+- **已知债与诚实声明**：网页版去壳依赖官方 CSS module **私有类名**（官方升级可能碎；有 drift 实读 +
+  降级兜底）；桌面端 Markdown 是**极简实现**（只覆盖对话正文常用语法，非完整 CommonMark，转义优先防注入）；
+  官方右栏在网页版 iframe 视图下被藏。
+
+---
+
 ## 永续常驻（1.1.0）
 
 > 目标（主人拍板的产品口径）：把「大管家」做成**永续常驻**——会话可观测、按天有摘要、上下文有预算。

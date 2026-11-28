@@ -19,6 +19,11 @@
  *     每次二次确认），不可用时禁用并写明原因；
  *   - 0.8.0：顶部三问条收成一行 36–44px 细状态条（默认摘要 + 健康/降级 chip；high 自动展开，
  *     展开后才是原三问三块）；专属会话 pinned 标签 + 领导预设标注 + 创建/重建按钮；
+ *   - 1.2.0：中栏 = **同源 iframe 官方会话视图**（src="/"）+ CSS 去壳（唯一 id dshhp-shell-css，
+ *     drift 从 gridTemplateColumns 实读 + 负 margin/加宽；离开页面或切轨迹 tab 移除注入）；
+ *     会话切换 = 写 localStorage["dsh.sessions.current"] + 重载 iframe + 官方标题校验（失败说「切换未确认」）；
+ *     8 秒超时/加载失败 → 回退自绘对话流并写明原因 + 可重试；页面上不允许出现第二个能发消息的输入框
+ *     （自绘 composer 只在降级视图出现）；恢复层的滚动/未读语义按官方视图重新定义；
  *   - 0.7.0：右栏 T0–T3 状态来自 api/butler/sessions（sessionController.state），
  *     跨机节点标「只读」；M0 未加载时退回 api/tiers 并写明降级；
  *   - 右栏派活层级：T0–T3 chip、折叠/选中上级路径/tooltip/900 抽屉、降级 badge、节点文本 esc；
@@ -76,7 +81,6 @@ const externalRules = [
   ['@import', /@import/i],
   ['<script src>', /<script\b[^>]*\bsrc\s*=/i],
   ['<img src>', /<img\b[^>]*\bsrc\s*=/i],
-  ['<iframe>', /<iframe\b/i],
   ['XMLHttpRequest', /\bXMLHttpRequest\b/],
   ['new WebSocket', /\bnew\s+WebSocket\b/],
   ['importScripts', /\bimportScripts\s*\(/],
@@ -85,7 +89,17 @@ for (const [name, re] of externalRules) {
   const hit = re.exec(html)
   check('无外部引用：' + name, !hit, hit ? '命中：' + String(hit[0]).slice(0, 40) : '')
 }
-const urlCalls = [...html.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/gi)].map(m => m[1].trim())
+/* 1.2.0：中栏官方会话视图 iframe 由 JS **动态创建/销毁**（离开页面真移除、回来重建），
+   所以静态 HTML 里没有 <iframe>：这里断言「创建时 src 用相对 '/' 解析且同源」「销毁时 removeChild」。 */
+check('官方 iframe 由 JS 动态创建（静态 HTML 不硬编码 iframe，才能离开即销毁）',
+  !/<iframe\b/i.test(html) && /document\.createElement\('iframe'\)/.test(html) &&
+  /function officialCreateFrame\(/.test(html) && /officialFrameUrl\(\)/.test(html))
+check('官方 iframe 的 src 用相对 "/" 解析（兼容 Electron dsh-app: 自定义安全协议，不写死 http）',
+  /new URL\('\/', location\.href\)/.test(html) && /function officialFrameUrl\(/.test(html) &&
+  /function officialSameOrigin\(/.test(html))
+check('官方视图 iframe 只能有一个（重复调用幂等，不允许叠多个官方页）',
+  /let frame = \$\('#officialFrame'\);\s*\n\s*if \(frame\) return frame;/.test(html))
+const urlCalls = [...html.matchAll(/(?<![A-Za-z])url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map(m => m[1].trim())
 const badUrls = urlCalls.filter(u => !/^data:/i.test(u) && u !== '')
 check('无外链 url()', badUrls.length === 0, badUrls.join(' | ') || '共 ' + urlCalls.length + ' 个 url()，均为空或 data:')
 const hrefs = [...html.matchAll(/\bhref\s*=\s*["']([^"']*)["']/gi)].map(m => m[1])
@@ -285,9 +299,9 @@ check('设备/链路列表接真实字段', /function renderClusterList\(/.test(
 /* ---------- 13. 记忆 / 设置页 ---------- */
 check('记忆页真探测入口', /id="memoryProbe"/.test(html) && /fireAction\('notes'\)/.test(html))
 check('记忆状态文案来自真实回执', /state\.memory = \{ kind: 'ok'/.test(html) && /state\.memory = \{ kind: 'fail'/.test(html))
-check('设置页版本是 1.1.0', /id="setVersion">1\.1\.0</.test(html) && /setVersion\.textContent = '1\.1\.0'/.test(html))
+check('设置页版本是 1.2.0', /id="setVersion">1\.2\.0</.test(html) && /setVersion\.textContent = '1\.2\.0'/.test(html))
 /* 0.9.5：页脚版本行精简为「v0.9.x · 驾驶舱」，副标全文移到 title（信息不丢，只是不常驻占位）。 */
-check('页脚版本是 1.1.0', /v1\.1\.0 · 驾驶舱</.test(html) && /title="驾驶舱 · 写通道 M2 · 模型\/档位 · 自诊断"/.test(html))
+check('页脚版本是 1.2.0', /v1\.2\.0 · 驾驶舱</.test(html) && /title="驾驶舱 · 写通道 M2 · 模型\/档位 · 自诊断"/.test(html))
 check('设置页列出七条只读路由', /api\/cluster · api\/board · api\/host · api\/tiers · api\/alerts · api\/butler\/sessions · api\/butler\/dialog/.test(html))
 check('设置页列出写通道路由（say/session）', /POST api\/butler\/say/.test(html) && /POST api\/butler\/session/.test(html))
 check('设置页数据源接真实字段', /id="setBoard"/.test(html) && /id="setTiersSource"/.test(html) && /id="setHost"/.test(html) && /id="setButler"/.test(html))
@@ -388,7 +402,8 @@ const requiredIds = ['toast', 'chipStale', 'chipStaleText', 'statDevices', 'stat
   'tqNeeds', 'tqNeedsN', 'tqNeedsList', 'tqHealth', 'tqHealthN', 'tqHealthList', 'tqHistory', 'tqHistoryN', 'tqHistoryList',
   'officialCard', 'officialList', 'officialEmpty', 'officialHint', 'officialCount', 'officialLegend', 'setAlerts',
   'navUnread', 'contUptime', 'contRebuild', 'restoreNote', 'pillContext', 'pillContextWrap',
-  'digestBtn', 'digestPanel', 'digestMeta', 'digestBody', 'closeDigest']
+  'digestBtn', 'digestPanel', 'digestMeta', 'digestBody', 'closeDigest',
+  'officialView', 'officialNote', 'officialNoteText', 'officialRetry', 'composerDock', 'viewModeTag']
 const markupOnly = stripRawText(html)
 const missingIds = requiredIds.filter(id => !new RegExp('id="' + id + '"').test(markupOnly))
 check('关键 id 齐全', missingIds.length === 0, missingIds.join(',') || requiredIds.length + ' 个都在')
@@ -465,6 +480,132 @@ check('今日归档 counts=null 显示「—」（数据源不可用不冒充 0�
 check('新路由 404 只降级不刷屏（continuity/context 按未知渲染，digest 按暂无归档）', /state\.continuity = \{ kind: 'missing'/.test(html) && /state\.context = \{ kind: 'missing'/.test(html) && /state\.digest = \{ kind: 'missing'/.test(html) && /contUptime/.test(html) && !/alert\(/.test(html))
 check('设置页列出三条新只读路由', /api\/butler\/continuity · api\/butler\/context · api\/butler\/digest/.test(html))
 check('新路由按契约校验字段（available/firstBoundAt/uptimeMs/rebuildCount · used/limit · counts/items）', /available !== true/.test(html) && /uptimeMs/.test(html) && /rebuildCount/.test(html) && /payload\.used/.test(html) && /payload\.limit/.test(html) && /payload\.counts/.test(html) && /payload\.items/.test(html))
+
+/* ---------- 13.15 1.2.0：中栏 = 同源 iframe 官方会话视图 + CSS 去壳 ---------- */
+check('中栏官方视图容器（officialView / 备注行 / 重试）+ iframe 动态创建销毁入口',
+  ['officialView', 'officialNote', 'officialNoteText', 'officialRetry'].every(id => html.includes('id="' + id + '"')) &&
+  /class="official" id="officialView" hidden/.test(html) &&
+  /function officialCreateFrame\(/.test(html) && /function officialDropFrame\(/.test(html))
+check('官方 iframe 由 JS 指向同源根路径 "/"（相对解析，不引外部站）',
+  /officialFrameUrl\(\)/.test(html) && /frame\.src = url/.test(html))
+check('去壳选择器集中在一处常量 OFFICIAL_SHELL（官方私有类名是已知债）',
+  /const OFFICIAL_SHELL = \{/.test(html) &&
+  /\[class\*="_sidebarCol"\]/.test(html) && /\[class\*="_rightbarCol"\]/.test(html) &&
+  /\[class\*="_centerCol"\]/.test(html) && /\[class\*="_frame"\]/.test(html) &&
+  /\[class\*="_drawerMask"\]/.test(html) && /\[data-sidebar-toggle\]/.test(html) &&
+  /\[data-conversation-scroll\]/.test(html))
+check('去壳样式带唯一 id dshhp-shell-css（注入/移除都认它）',
+  /styleId: 'dshhp-shell-css'/.test(html) && /doc\.getElementById\(OFFICIAL_SHELL\.styleId\)/.test(html) &&
+  /OFFICIAL_HIDE_CSS/.test(html))
+check('drift 从 gridTemplateColumns 首段实读，用负 margin + 加宽补偿（不改 grid 模板）',
+  /function officialDriftOf\(/.test(html) &&
+  /getComputedStyle\(frameEl\)\.gridTemplateColumns/.test(html) &&
+  /margin-left', '-' \+ drift \+ 'px', 'important'/.test(html) &&
+  /width', 'calc\(100% \+ ' \+ drift \+ 'px\)', 'important'/.test(html) &&
+  /function officialApplyDrift\(/.test(html))
+check('不改官方 grid-template-columns（行内模板是 React 的，改了中栏会缩）',
+  /gridTemplateColumns =/.test(html) === false && /setProperty\('grid-template-columns'/.test(html) === false)
+check('离开大管家页 / 切到轨迹 tab 时真正销毁 iframe（ensureFrame → dropFrame → removeChild）',
+  /function officialEnsureFrame\(/.test(html) && /function officialDropFrame\(/.test(html) &&
+  /frame\.parentNode\.removeChild\(frame\)/.test(html) &&
+  /function officialRemoveInject\(/.test(html) &&
+  /officialEnsureFrame\(\);\n\s*officialApplyMode\(\);/.test(html))
+check('面板隐藏（visibilitychange）也销毁 iframe；回来重建并重新定位会话',
+  /document\.addEventListener\('visibilitychange', function \(\) \{ officialEnsureFrame\(\); \}\)/.test(html) &&
+  /officialBoot\(\{ rebuild: true \}\)/.test(html) &&
+  /state\.official\.mode = 'loading'/.test(html) &&
+  /OFFICIAL_REBUILD_TIMEOUT_MS = 25000/.test(html))
+check('去除注入包含 <style> 移除 + frame 行内 margin/width 还原',
+  /style\.parentNode\.removeChild\(style\)/.test(html) &&
+  /frameEl\.style\.removeProperty\('margin-left'\)/.test(html) && /frameEl\.style\.removeProperty\('width'\)/.test(html) &&
+  /removeAttribute\('data-dshhp-embed'\)/.test(html))
+check('切会话：写 localStorage["dsh.sessions.current"] + 重载 iframe（官方无 URL 深链）',
+  /const OFFICIAL_SESSION_KEY = 'dsh\.sessions\.current'/.test(html) &&
+  /window\.localStorage\.setItem\(OFFICIAL_SESSION_KEY, JSON\.stringify\(\{ sessionId: sessionId \}\)\)/.test(html) &&
+  /frame\.contentWindow\.location\.reload\(\)/.test(html) &&
+  /function officialSwitchSession\(/.test(html))
+check('切会话要校验官方是否真的切过去（data-conversation-session + 标题，失败如实说「切换未确认」）',
+  /function officialConversationSessionId\(/.test(html) && /data-conversation-session/.test(html) &&
+  /shown === target/.test(html) && /title\.indexOf\(expectedTitle\) !== -1/.test(html) &&
+  /切换未确认/.test(html) && !/切换成功（未校验）/.test(html))
+check('首次加载自动定位到绑定/恢复的会话（官方欢迎页不算正常，会写 localStorage + 重载 + 校验）',
+  /function officialDesiredSessionId\(/.test(html) && /function officialAimAt\(/.test(html) &&
+  /function officialAlignMaybe\(/.test(html) && /alignState/.test(html) &&
+  /官方视图未指向会话，正在定位到/.test(html) && /官方视图未指向任何会话/.test(html) &&
+  /if \(state\.official && state\.official\.mode === 'live'\) officialAlignMaybe\(\)/.test(html) &&
+  /OFFICIAL_ALIGN_TIMEOUT_MS = 25000/.test(html) && /官方视图没有指向绑定会话/.test(html))
+check('8 秒超时 + 加载失败降级回自绘对话流并写明原因 + 可重试',
+  /OFFICIAL_READY_TIMEOUT_MS = 8000/.test(html) && /function officialFallback\(/.test(html) &&
+  /已回退自绘对话流/.test(html) && /官方会话视图 '/.test(html) && /秒内未就绪/.test(html) &&
+  /id="officialRetry"/.test(html) && /正在重试加载官方会话视图/.test(html))
+check('真机自检写进 <html data-dshhp-*>（origin / iframe src / 模式 / 降级原因 / 可见输入框数）',
+  /data-dshhp-origin/.test(html) && /data-dshhp-frame-src/.test(html) && /data-dshhp-official/.test(html) &&
+  /data-dshhp-inputs/.test(html) && /\[dshhp-official\] 现场异常/.test(html) && /console\.error/.test(html))
+check('唯一输入入口矩阵：live 官方 composer / loading 自绘 composer / fallback 自绘（三态都不许 0 输入框）',
+  /composerAllowed = mode === 'fallback' \|\| mode === 'loading'/.test(html) &&
+  /composer\.hidden = !composerAllowed/.test(html) && /data-dshhp-inputs/.test(html) &&
+  /官方会话视图没有渲染出可用的底部输入栏/.test(html))
+check('桌面壳 dsh-app: 判定为不支持 iframe，直接走自绘（不再白等 25s）',
+  /function officialProtocolSupportsIframe\(/.test(html) && /function officialProtocolSupported\(/.test(html) &&
+  /String\(protocol\) === 'http:' \|\| String\(protocol\) === 'https:'/.test(html) &&
+  /官方 boot 由 Electron preload 只在主框架注入/.test(html) &&
+  /if \(!officialProtocolSupportsIframe\(\)\) \{[\s\S]{0,200}officialFallback/.test(html))
+check('自绘流 Markdown 渲染：先 esc 后解析（防 <img onerror>），支持粗体/斜体/code/围栏/标题/列表/引用/链接',
+  /function mdLite\(/.test(html) && /function mdInline\(/.test(html) &&
+  /const escaped = esc\(raw\)/.test(html) && /window\.__dshhpMarkdown = mdLite/.test(html) &&
+  html.includes("'<strong>$1</strong>'") && html.includes("'<em>$1</em>'") &&
+  /md-code/.test(html) && /md-quote/.test(html) && /md-h/.test(html))
+check('去壳规则不藏官方底部输入栏 / 统计行（只藏 sidebar / rightbar / drawerMask）',
+  /\[data-composer-input\]/.test(html) &&
+  !/hide: \[[\s\S]{0,600}(composer|bottom|stats)/i.test(html) &&
+  !/composer[^}]{0,40}display: ?none !important/i.test(html))
+check('宽度断点不藏官方视图 / 官方底部栏（≤980 / ≤1200 只收右栏与统计，不动 .official）',
+  !/@media \(max-width:980px\)\{[\s\S]{0,600}\.official/.test(html) &&
+  !/@media \(max-width:1200px\)\{[\s\S]{0,600}\.official/.test(html) &&
+  /\.official-frame\{flex:1 1 auto/.test(html))
+check('重建态是轻量加载而非降级（idle=暂停；loading=加载行；超预算才降级）',
+  /mode === 'idle'/.test(html) && /官方视图暂停/.test(html) &&
+  /正在加载官方会话视图（同源 iframe）…/.test(html))
+check('真机诊断落 localStorage["dshhp:diag"]（origin/frame-src/mode/reason/inputs/frame 现场，不含 token）',
+  /dshhp:diag:last/.test(html) && /function officialDiagRecord\(/.test(html) && /function officialDiagAppend\(/.test(html) &&
+  /\[3000, 8000, 25000\]/.test(html) && /officialRedactUrl/.test(html) &&
+  /frameInfo\.readyState/.test(html) && /frameInfo\.composerRect/.test(html) && /frameInfo\.rootNodes/.test(html) &&
+  /hasDshDesktopBoot/.test(html) && /hasBootGlobal/.test(html) && /protocolSupported/.test(html) &&
+  !/localStorage\.setItem\('dshhp:diag'[\s\S]{0,200}token/i.test(html))
+check('composer 可用性按 rect 判（有宽高 + 在上半可视区），不是只看 DOM 存在',
+  /function officialComposerRect\(/.test(html) && /function officialComposerVisible\(/.test(html) &&
+  /rect\.w > 0 && rect\.h > 0 && rect\.top >= 0/.test(html))
+check('去壳注入自检：注入后 composer 不可见 → 整份回滚（宁可留官方外壳也不丢输入框）',
+  /composerWasVisible/.test(html) && /reverted:composer/.test(html) && /officialRemoveInject\(\);\n\s*state\.official\.injectState = 'reverted:composer'/.test(html))
+check('降级态强制保证自绘 composer 可见（hidden 属性清零，最后一道输入入口）',
+  /composer\.removeAttribute\('hidden'\);\n\s*composer\.hidden = false;/.test(html) && /function ownComposerVisible\(/.test(html))
+check('同源判定兼容 origin="null"（退回 协议+//+host 比较，不直接判死）',
+  /function officialOriginKey\(/.test(html) && /origin !== '' && origin !== 'null'/.test(html) &&
+  /officialOriginKey\(new URL\(url, location\.href\)\) === key/.test(html))
+check('无双 composer：官方 iframe 自带输入框 → 自绘 composer 只在 loading / 降级出现',
+  /<div class="composer" id="composerDock" hidden>/.test(html) &&
+  /composerAllowed = mode === 'fallback' \|\| mode === 'loading'/.test(html) &&
+  /composer\.hidden = !composerAllowed/.test(html) &&
+  /const composer = \$\('#composerDock'\)/.test(html) && (html.match(/<textarea\b/g) || []).length === 1 &&
+  /官方 iframe 自带 composer/.test(html))
+check('live 显示 iframe / 隐藏自绘对话流；加载中与降级反之',
+  /function officialApplyMode\(/.test(html) &&
+  /const liveTab = mode === 'live' && state\.page === 'butler'/.test(html) &&
+  /view\.hidden = !liveTab/.test(html) && /thread\.hidden = liveTab/.test(html) &&
+  /id="viewModeTag"/.test(html) && /降级 · 自绘对话/.test(html))
+check('恢复层适配 iframe：滚动容器 live 时取官方 [data-conversation-scroll]',
+  /thread: function \(\) \{[\s\S]{0,400}officialScrollEl\(\)/.test(html) &&
+  /「当前可见会话视图的 scrollTop」/.test(html) &&
+  /if \(live && !officialScrollEl\(\)\) return;/.test(html))
+check('未读语义重定义：官方视图可见 = 正在看 → 直接清零（不再依赖自绘列表贴底）',
+  /if \(officialViewVisible\(\)\) \{ markDialogSeen\(\); return; \}/.test(html) &&
+  /if \(officialViewVisible\(\)\) maybeMarkSeen\(\)/.test(html))
+check('去壳私有类名依赖留 ponytail 注释说明已知债与兜底',
+  /ponytail: 去壳依赖官方 CSS module 后缀/.test(html) && /官方升级会碎/.test(html) && /drift 用实读兜底/.test(html))
+check('官方视图调试/自检入口 window.__dshhpOfficial（不暴露 token）',
+  /window\.__dshhpOfficial = \{/.test(html) && !/__dshhpOfficial[\s\S]{0,800}token/.test(html))
+check('body.dataset 标记视图模式（无头自检用）', /setDatasetFlag\('official'/.test(html))
+check('官方 iframe 文档标记 data-dshhp-embed（便于识别注入态）', /setAttribute\('data-dshhp-embed'/.test(html))
 
 /* ---------- 汇总 ---------- */
 const failed = checks.filter(c => !c.ok)

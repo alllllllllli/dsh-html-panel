@@ -1,15 +1,15 @@
 {
   "file": "public/index.html",
-  "bytes": 366351,
-  "sha256": "fdf764cc07eb944402ae4bdb984d5f178b88e34e28e5235251c077ef2fa1aea8",
-  "checks": 262,
+  "bytes": 423123,
+  "sha256": "3ec6e9f88b692cca19c1c923f707cdf2af58928c5aad11ec3e28ac796b634c75",
+  "checks": 297,
   "failed": 0,
   "pass": true,
   "results": [
     {
       "name": "文件存在且非空",
       "ok": true,
-      "detail": "366351 B"
+      "detail": "423123 B"
     },
     {
       "name": "无 UTF-8 BOM",
@@ -72,11 +72,6 @@
       "detail": ""
     },
     {
-      "name": "无外部引用：<iframe>",
-      "ok": true,
-      "detail": ""
-    },
-    {
       "name": "无外部引用：XMLHttpRequest",
       "ok": true,
       "detail": ""
@@ -88,6 +83,21 @@
     },
     {
       "name": "无外部引用：importScripts",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "官方 iframe 由 JS 动态创建（静态 HTML 不硬编码 iframe，才能离开即销毁）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "官方 iframe 的 src 用相对 \"/\" 解析（兼容 Electron dsh-app: 自定义安全协议，不写死 http）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "官方视图 iframe 只能有一个（重复调用幂等，不允许叠多个官方页）",
       "ok": true,
       "detail": ""
     },
@@ -159,7 +169,7 @@
     {
       "name": "CSS 花括号配平",
       "ok": true,
-      "detail": "657 { / 657 }"
+      "detail": "683 { / 683 }"
     },
     {
       "name": "页面标题是「大管家」",
@@ -662,12 +672,12 @@
       "detail": ""
     },
     {
-      "name": "设置页版本是 1.0.0",
+      "name": "设置页版本是 1.2.0",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "页脚版本是 1.0.0",
+      "name": "页脚版本是 1.2.0",
       "ok": true,
       "detail": ""
     },
@@ -1029,12 +1039,12 @@
     {
       "name": "关键 id 齐全",
       "ok": true,
-      "detail": "130 个都在"
+      "detail": "136 个都在"
     },
     {
       "name": "页面 id 不重复",
       "ok": true,
-      "detail": "212 个静态 id"
+      "detail": "218 个静态 id"
     },
     {
       "name": "XSS 防护：动态文本过 esc()",
@@ -1313,6 +1323,171 @@
     },
     {
       "name": "新路由按契约校验字段（available/firstBoundAt/uptimeMs/rebuildCount · used/limit · counts/items）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "中栏官方视图容器（officialView / 备注行 / 重试）+ iframe 动态创建销毁入口",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "官方 iframe 由 JS 指向同源根路径 \"/\"（相对解析，不引外部站）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "去壳选择器集中在一处常量 OFFICIAL_SHELL（官方私有类名是已知债）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "去壳样式带唯一 id dshhp-shell-css（注入/移除都认它）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "drift 从 gridTemplateColumns 首段实读，用负 margin + 加宽补偿（不改 grid 模板）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "不改官方 grid-template-columns（行内模板是 React 的，改了中栏会缩）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "离开大管家页 / 切到轨迹 tab 时真正销毁 iframe（ensureFrame → dropFrame → removeChild）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "面板隐藏（visibilitychange）也销毁 iframe；回来重建并重新定位会话",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "去除注入包含 <style> 移除 + frame 行内 margin/width 还原",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "切会话：写 localStorage[\"dsh.sessions.current\"] + 重载 iframe（官方无 URL 深链）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "切会话要校验官方是否真的切过去（data-conversation-session + 标题，失败如实说「切换未确认」）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "首次加载自动定位到绑定/恢复的会话（官方欢迎页不算正常，会写 localStorage + 重载 + 校验）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "8 秒超时 + 加载失败降级回自绘对话流并写明原因 + 可重试",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "真机自检写进 <html data-dshhp-*>（origin / iframe src / 模式 / 降级原因 / 可见输入框数）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "唯一输入入口矩阵：live 官方 composer / loading 自绘 composer / fallback 自绘（三态都不许 0 输入框）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "桌面壳 dsh-app: 判定为不支持 iframe，直接走自绘（不再白等 25s）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "自绘流 Markdown 渲染：先 esc 后解析（防 <img onerror>），支持粗体/斜体/code/围栏/标题/列表/引用/链接",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "去壳规则不藏官方底部输入栏 / 统计行（只藏 sidebar / rightbar / drawerMask）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "宽度断点不藏官方视图 / 官方底部栏（≤980 / ≤1200 只收右栏与统计，不动 .official）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "重建态是轻量加载而非降级（idle=暂停；loading=加载行；超预算才降级）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "真机诊断落 localStorage[\"dshhp:diag\"]（origin/frame-src/mode/reason/inputs/frame 现场，不含 token）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "composer 可用性按 rect 判（有宽高 + 在上半可视区），不是只看 DOM 存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "去壳注入自检：注入后 composer 不可见 → 整份回滚（宁可留官方外壳也不丢输入框）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "降级态强制保证自绘 composer 可见（hidden 属性清零，最后一道输入入口）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "同源判定兼容 origin=\"null\"（退回 协议+//+host 比较，不直接判死）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "无双 composer：官方 iframe 自带输入框 → 自绘 composer 只在 loading / 降级出现",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "live 显示 iframe / 隐藏自绘对话流；加载中与降级反之",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "恢复层适配 iframe：滚动容器 live 时取官方 [data-conversation-scroll]",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "未读语义重定义：官方视图可见 = 正在看 → 直接清零（不再依赖自绘列表贴底）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "去壳私有类名依赖留 ponytail 注释说明已知债与兜底",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "官方视图调试/自检入口 window.__dshhpOfficial（不暴露 token）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "body.dataset 标记视图模式（无头自检用）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "官方 iframe 文档标记 data-dshhp-embed（便于识别注入态）",
       "ok": true,
       "detail": ""
     }
