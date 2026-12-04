@@ -469,8 +469,8 @@ async function main() {
     eq('中栏：自绘对话流隐藏', view.threadHidden, true)
     eq('中栏：官方视图容器可见', view.officialViewHidden, false)
     eq('绑定条：视图 tag = 官方视图', view.tag, '官方视图')
-    eq('版本：设置页显示 1.2.0', view.settingsVersion, '1.2.0')
-    includes('版本：页脚显示 v1.2.0', view.footerVersion, 'v1.2.0')
+    eq('版本：设置页显示 1.3.0', view.settingsVersion, '1.3.0')
+    includes('版本：页脚显示 v1.3.0', view.footerVersion, 'v1.3.0')
     eq('页面无 JS 报错（live 场景）', view.panelErrors, [])
     await screenshot('shot-official-01-shell-hidden-1440.png')
     /* ---------- 场景 2：切会话（写 localStorage + 重载 + 官方会话区校验） ---------- */

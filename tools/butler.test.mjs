@@ -48,12 +48,12 @@ import {
   stampOf, CONFIG_BACKUP_INFIX,
 } from '../lib/butler-write.js'
 import {
-  TOOL_DENY, TOOL_WHITELIST, apply as applyButlerPreset,
+  GUARD_DENY_NAMES, TOOL_DENY, TOOL_WHITELIST, apply as applyButlerPreset, guardDenialFor,
   inject as BUTLER_PRESET_INJECT, name as BUTLER_PRESET_NAME, planRestriction,
 } from '../lib/agent-preset-auto-team.js'
 import {
   BUTLER_DIALOG_FILE, BUTLER_SAY_FILE, BUTLER_SESSIONS_FILE, BUTLER_SESSION_FILE,
-  ROUTE_PREFIX, apply, injectWriteConfig,
+  ROUTE_PREFIX, apply, attachSessionPlacement, injectWriteConfig, readSessionPlacement,
 } from '../lib/index.js'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -820,6 +820,7 @@ test('路由：GET api/butler/sessions 200 JSON，HEAD 无体，POST 405 带 All
     }
     assert.equal(body.root.id, 'pc-ky614')
     assert.ok(body.nodes.some(node => node.id === 's-main' && node.status === 'run'))
+    assert.equal(body.binding.placementAvailable, false, '没有 workspaceRegistry 时放置状态 fail-open（不猜）')
 
     const head = await hit(baseUrl, `${ROUTE_PREFIX}/${BUTLER_SESSIONS_FILE}`, { method: 'HEAD' })
     assert.equal(head.status, 200)
@@ -834,8 +835,38 @@ test('路由：GET api/butler/sessions 200 JSON，HEAD 无体，POST 405 带 All
   })
 })
 
-test('路由：GET api/butler/dialog 读真实形状；query 透传；405 与 JSON 404', async () => {
-  const { deps, calls } = happyDeps()
+test('路由：1.3.0 placement 由 workspaceRegistry 只读附加到 binding（pinned/工作区）', async () => {
+  const { deps } = happyDeps()
+  const registry = {
+    pinnedSessionIds: ['s-main'],
+    list: () => [{ workspaceId: 'w-main', title: 'DeepSeek work space', sessionIds: ['s-main'] }],
+  }
+  const resource = mount({
+    sessions: () => ({
+      list: () => [{ id: 's-main', header: { version: 4, id: 's-main', createdAt: AT - 1000 } }],
+    }),
+    agents: () => ({ list: () => [] }),
+    projections: () => ({ snapshot: () => ({ asOfSeq: 1, values: { title: '主控会话' } }) }),
+    sessionController: () => deps.controller(),
+    workspaceRegistry: registry,
+    config: { butler: { sessionId: 's-main', targetMode: 'pinned', agentPreset: 'butler-lead' } },
+  })
+  await withRouteServer(resource, async baseUrl => {
+    const got = await hit(baseUrl, `${ROUTE_PREFIX}/${BUTLER_SESSIONS_FILE}`)
+    assert.equal(got.status, 200)
+    const body = JSON.parse(got.text)
+    assert.equal(body.binding.sessionId, 's-main')
+    assert.equal(body.binding.placementAvailable, true)
+    assert.equal(body.binding.pinned, true)
+    assert.equal(body.binding.inWorkspace, true)
+    assert.equal(body.binding.workspaceTitle, 'DeepSeek work space')
+    // 其它字段照旧（放置状态只加字段，不改契约）。
+    assert.equal(typeof body.generatedAt, 'string')
+    assert.ok(Array.isArray(body.nodes))
+  })
+})
+
+test('路由：GET api/butler/dialog 读真实形状；query 透传；405 与 JSON 404', async () => {  const { deps, calls } = happyDeps()
   const resource = mount({
     sessions: () => ({
       list: () => [{ id: 's-main', header: { version: 4, id: 's-main', createdAt: AT - 1000 } }],
@@ -899,7 +930,7 @@ test('零写操作：lib/butler.js 不出现任何写 API 名字（M0/M1 只读�
 
 /* ─────────────────────────── I. 0.8.0 M2 写通道 ─────────────────────────── */
 
-const BUTLER_CONFIG = { butler: { sessionId: 's-butler', allowWrite: true } }
+const BUTLER_CONFIG = { butler: { sessionId: 's-butler', allowWrite: true, agentPreset: 'butler-lead' } }
 const TEST_TOKEN = 'test-write-token'
 const SAY_PATH = `${ROUTE_PREFIX}/${BUTLER_SAY_FILE}`
 const SESSION_PATH = `${ROUTE_PREFIX}/${BUTLER_SESSION_FILE}`
@@ -923,13 +954,30 @@ function fakeController(overrides = {}) {
     },
     async list() {
       calls.list += 1
-      return overrides.list ?? { items: [{
+      if (overrides.listError) throw overrides.listError
+      if (overrides.list !== undefined) return overrides.list
+      const items = [{
         sessionId: 's-butler',
         projections: { values: {
+          agentPreset: 'butler-lead',
           modelSelection: { lastUsed: null, next: { provider: 'deepseek', model: 'm-pro', reasoningEffort: 'max' } },
           permissions: { currentValue: 'danger-full-access' },
         } },
-      }] }
+      }]
+      // 重建后 say 的目标是新建会话：把它也放进清单，方便验证 fail-closed 成功路径。
+      const created = calls.create.at(-1)
+      const createdId = overrides.created?.sessionId ?? created?.sessionId
+      if (typeof createdId === 'string' && createdId !== '' && createdId !== 's-butler') {
+        items.push({
+          sessionId: createdId,
+          projections: { values: {
+            agentPreset: overrides.created?.agentPreset !== undefined
+              ? overrides.created.agentPreset
+              : (created?.agentPreset ?? 'butler-lead'),
+          } },
+        })
+      }
+      return { items }
     },
     async selectModel(request) {
       calls.selectModel.push(request)
@@ -944,7 +992,8 @@ function fakeController(overrides = {}) {
     async create(request) {
       calls.create.push(request)
       if (overrides.createError) throw overrides.createError
-      return overrides.created ?? { sessionId: 's-new-butler' }
+      const preset = request.agentPreset ?? 'butler-lead'
+      return { sessionId: 's-new-butler', agentPreset: preset, ...(overrides.created ?? {}) }
     },
     async rename(request) {
       calls.rename.push(request)
@@ -1228,6 +1277,9 @@ test('0.8.0 专属会话：ensure 建会话 + rename 标题 + 写回配置 + 内
   assert.equal(result.body.sessionId, 's-butler-new')
   assert.equal(result.body.titleApplied, true)
   assert.equal(result.body.persisted, true)
+  assert.equal(result.body.presetVerified, true, 'fail-closed：创建结果必须回报已核对的预设')
+  assert.equal(result.body.agentPreset, 'butler-lead')
+  assert.equal('model' in result.body, false, '未配置 butler.model 时不插手模型（跟随宿主 agent-default-model）')
   assert.equal(result.body.action, 'ensure')
   assert.equal(fake.calls.create[0].agentPreset, 'butler-lead', '领导预设必须随 create 传给宿主')
   assert.equal(fake.calls.rename[0].title, BUTLER_LABEL_DEFAULT)
@@ -1240,8 +1292,47 @@ test('0.8.0 专属会话：ensure 建会话 + rename 标题 + 写回配置 + 内
   await rm(dir, { recursive: true, force: true })
 })
 
+test('1.3.0 决策⑥：butler.model 配了才固定模型；不配跟随宿主默认（不硬编码）', async () => {
+  const { dir, path } = await makeConfigFixture(true)
+  const config = {
+    butler: {
+      sessionId: 's-old', allowWrite: true, configPath: path, agentPreset: 'butler-lead',
+      model: { provider: 'opencode-go', model: 'deepseek-v4.1-flash', reasoningEffort: 'max' },
+    },
+  }
+  const fake = fakeController({ created: { sessionId: 's-model-new' } })
+  const channel = createWriteChannel({ controller: () => fake.controller, config, token: TEST_TOKEN, now: () => AT })
+  const result = await channel.ensureSession(sayHeaders(), { action: 'ensure' })
+  assert.equal(result.status, 200, JSON.stringify(result.body))
+  assert.equal(result.body.modelApplied, true)
+  assert.deepEqual(result.body.model, { provider: 'opencode-go', model: 'deepseek-v4.1-flash', reasoningEffort: 'max' })
+  assert.equal(fake.calls.selectModel.length, 1)
+  assert.equal(fake.calls.selectModel[0].sessionId, 's-model-new')
+  assert.equal(fake.calls.selectModel[0].model, 'deepseek-v4.1-flash')
+  await rm(dir, { recursive: true, force: true })
+})
+
+test('1.3.0 决策⑥：模型固定失败不挡住会话创建/配置写回（如实回报 modelApplied:false）', async () => {
+  const { dir, path } = await makeConfigFixture(true)
+  const config = {
+    butler: {
+      sessionId: 's-old', allowWrite: true, configPath: path, agentPreset: 'butler-lead',
+      model: { provider: 'opencode-go', model: 'nope' },
+    },
+  }
+  const fake = fakeController({ created: { sessionId: 's-model-fail' }, selectModelError: new Error('model unavailable') })
+  const channel = createWriteChannel({ controller: () => fake.controller, config, token: TEST_TOKEN, now: () => AT })
+  const result = await channel.ensureSession(sayHeaders(), { action: 'ensure' })
+  assert.equal(result.status, 200, JSON.stringify(result.body))
+  assert.equal(result.body.modelApplied, false)
+  assert.equal(typeof result.body.modelReason, 'string')
+  assert.equal(result.body.persisted, true, '模型失败不能影响会话与配置写回')
+  assert.ok((await readFile(path, 'utf8')).includes("sessionId: 's-model-fail'"))
+  await rm(dir, { recursive: true, force: true })
+})
+
 test('0.8.0 专属会话：未配置 configPath 时如实提示未持久化；重建空绑定 400；未知动作 400；缺 token 401', async () => {
-  const config = { butler: { sessionId: 's-old', allowWrite: true } }
+  const config = { butler: { sessionId: 's-old', allowWrite: true, agentPreset: 'butler-lead' } }
   const fake = fakeController({ created: { sessionId: 's-new-2' } })
   const channel = createWriteChannel({ controller: () => fake.controller, config, token: TEST_TOKEN, now: () => AT })
   const noPath = await channel.ensureSession(sayHeaders(), { action: 'rebuild' })
@@ -1313,7 +1404,7 @@ test('0.8.0 路由：POST session 契约（ensure 建会话并写回配置）', 
   const fake = fakeController({ created: { sessionId: 's-route-new' } })
   const resource = mount({
     sessionController: () => fake.controller,
-    config: { butler: { sessionId: 's-old', allowWrite: true, configPath: path } },
+    config: { butler: { sessionId: 's-old', allowWrite: true, configPath: path, agentPreset: 'butler-lead' } },
   })
   const handler = resource.handlers.get(SESSION_PATH)
   assert.equal(typeof handler, 'function')
@@ -1474,7 +1565,7 @@ test('0.8.1 领导预设：apply 只传 deny（不传 allow），tools/change �
 
 test('0.8.1 领导预设：预设工厂/面板配置互相对齐（agentPreset 与 exports）', async () => {
   const pkg = JSON.parse(await readFile(resolve(ROOT, 'package.json'), 'utf8'))
-  assert.equal(pkg.version, '1.2.0')
+  assert.equal(pkg.version, '1.3.0')
   assert.equal(pkg.exports['./butler-preset'], './lib/agent-preset-auto-team.js')
   assert.ok(pkg.files.includes('lib/agent-preset-auto-team.js'), 'files 必须带 agent-preset-auto-team.js，否则安装副本缺文件')
   assert.equal(pkg.files.includes('lib/agent-preset.js'), false, '旧实现文件已退役')
@@ -1586,3 +1677,160 @@ test('0.9.4 思考档位白名单：非法档位/不支持档位/未知模型都
   assert.equal(unknown.body.code, 'unknown-model')
   assert.equal(calls.selectModel.length, 0, '非法档位绝不能真的调用官方 selectModel')
 })
+
+/* ─────────────── K. 1.3.0 真会话：放置状态 / fail-closed 预设 / guard 兜底 ─────────────── */
+
+test('1.3.0 放置状态：pinned/inWorkspace/workspaceTitle 只读推导，服务缺失/异形不猜', () => {
+  const registry = {
+    pinnedSessionIds: ['session-x'],
+    list: () => [
+      { workspaceId: 'w-other', title: 'Other', sessionIds: ['session-y'] },
+      { workspaceId: 'w-main', title: 'DeepSeek work space', sessionIds: ['session-x'] },
+    ],
+  }
+  assert.deepEqual(readSessionPlacement(registry, 'session-x'), {
+    placementAvailable: true, pinned: true, inWorkspace: true, workspaceTitle: 'DeepSeek work space',
+  })
+  assert.deepEqual(readSessionPlacement(registry, 'session-y'), {
+    placementAvailable: true, pinned: false, inWorkspace: true, workspaceTitle: 'Other',
+  })
+  assert.deepEqual(readSessionPlacement(registry, 'session-z'), {
+    placementAvailable: true, pinned: false, inWorkspace: false, workspaceTitle: null,
+  })
+  const unknown = { placementAvailable: false, pinned: null, inWorkspace: null, workspaceTitle: null }
+  assert.deepEqual(readSessionPlacement(null, 'session-x'), unknown, '服务缺失时 fail-open，不猜')
+  assert.deepEqual(readSessionPlacement({ pinnedSessionIds: 'oops' }, 'session-x'), unknown, '结构不符时 fail-open')
+  assert.deepEqual(readSessionPlacement({ pinnedSessionIds: ['session-x'], list: () => { throw new Error('boom') } }, 'session-x'), unknown)
+  assert.deepEqual(readSessionPlacement(registry, ''), unknown)
+})
+
+test('1.3.0 放置状态：挂到 binding 上且不修改原响应对象', () => {
+  const registry = { pinnedSessionIds: ['session-x'], list: () => [] }
+  const body = { ok: true, binding: { sessionId: 'session-x', available: true }, nodes: [] }
+  const decorated = attachSessionPlacement(body, registry)
+  assert.notEqual(decorated, body)
+  assert.deepEqual(decorated.binding, {
+    sessionId: 'session-x', available: true,
+    placementAvailable: true, pinned: true, inWorkspace: false, workspaceTitle: null,
+  })
+  assert.deepEqual(body.binding, { sessionId: 'session-x', available: true }, '原对象不能被改写')
+  // 没有 sessionId 的绑定原样返回（不伪造 placement 字段）。
+  const emptyBinding = { ok: true, binding: { sessionId: '', available: false } }
+  assert.equal(attachSessionPlacement(emptyBinding, registry), emptyBinding)
+  assert.equal(attachSessionPlacement(null, registry), null)
+})
+
+test('1.3.0 fail-closed：ensure 缺 agentPreset → 400，且绝不调用 create', async () => {
+  const fake = fakeController()
+  const channel = createWriteChannel({
+    controller: () => fake.controller,
+    config: { butler: { sessionId: 's-old', allowWrite: true } },
+    token: TEST_TOKEN,
+  })
+  const result = await channel.ensureSession(sayHeaders(), { action: 'ensure' })
+  assert.equal(result.status, 400)
+  assert.equal(result.body.code, 'preset-required')
+  assert.equal(fake.calls.create.length, 0, '缺预设时不能建会议')
+})
+
+test('1.3.0 fail-closed：create 没回读预设 → 503，且不写配置文件', async () => {
+  const { dir, path } = await makeConfigFixture(true)
+  const config = { butler: { sessionId: 's-old', allowWrite: true, configPath: path, agentPreset: 'butler-lead' } }
+  const fake = fakeController({ created: { sessionId: 's-no-preset', agentPreset: undefined } })
+  const channel = createWriteChannel({ controller: () => fake.controller, config, token: TEST_TOKEN, now: () => AT })
+  const result = await channel.ensureSession(sayHeaders(), { action: 'ensure' })
+  assert.equal(result.status, 503)
+  assert.equal(result.body.code, 'preset-unverified')
+  assert.equal(result.body.sessionId, 's-no-preset')
+  assert.equal((await readFile(path, 'utf8')).includes("sessionId: 's-no-preset'"), false, '未核对预设就绝不写回配置')
+  await rm(dir, { recursive: true, force: true })
+})
+
+test('1.3.0 fail-closed：create 回读预设与配置不符 → 502，且不写配置文件', async () => {
+  const { dir, path } = await makeConfigFixture(true)
+  const config = { butler: { sessionId: 's-old', allowWrite: true, configPath: path, agentPreset: 'butler-lead' } }
+  const fake = fakeController({ created: { sessionId: 's-wrong-preset', agentPreset: 'standard' } })
+  const channel = createWriteChannel({ controller: () => fake.controller, config, token: TEST_TOKEN, now: () => AT })
+  const result = await channel.ensureSession(sayHeaders(), { action: 'ensure' })
+  assert.equal(result.status, 502)
+  assert.equal(result.body.code, 'preset-mismatch')
+  assert.equal(result.body.actualPreset, 'standard')
+  assert.equal((await readFile(path, 'utf8')).includes("sessionId: 's-wrong-preset'"), false)
+  await rm(dir, { recursive: true, force: true })
+})
+
+test('1.3.0 fail-closed：写通道校验实际预设——不符 409 且不排队/不调 prompt', async () => {
+  const { channel, calls } = writeChannel({ controller: {
+    list: { items: [{ sessionId: 's-butler', projections: { values: { agentPreset: 'standard' } } }] },
+  } })
+  const result = await say(channel, { requestId: 'rid-preset-mismatch' })
+  assert.equal(result.status, 409)
+  assert.equal(result.body.code, 'preset-mismatch')
+  assert.match(result.body.reason, /standard/)
+  assert.equal(calls.prompt.length, 0, '预设不符绝不能触发真实模型调用')
+})
+
+test('1.3.0 fail-closed：读不到实际预设 → 503（宁可停写也不冒险）', async () => {
+  const { channel, calls } = writeChannel({ controller: { listError: new Error('list boom') } })
+  const result = await say(channel, { requestId: 'rid-preset-unverified' })
+  assert.equal(result.status, 503)
+  assert.equal(result.body.code, 'preset-unverified')
+  assert.equal(calls.prompt.length, 0)
+})
+
+test('1.3.0 fail-closed：实际预设匹配时写通道照常工作（缓存后不再反复读 list）', async () => {
+  const { channel, calls } = writeChannel()
+  const first = await say(channel, { requestId: 'rid-preset-ok' })
+  assert.equal(first.status, 200, JSON.stringify(first.body))
+  const listCalls = calls.list
+  const second = await say(channel, { content: '第二次', requestId: 'rid-preset-ok-2' })
+  assert.equal(second.status, 200)
+  assert.equal(calls.list, listCalls, '同一会话×期望预设的成功校验在 TTL 内复用')
+  assert.equal(calls.prompt.length, 2)
+})
+
+test('1.3.0 guard：静态拒绝执行类 / MCP 执行，放行沟通工具与只读记忆检索', () => {
+  for (const name of ['bash', 'pwsh', 'persistent_pwsh', 'read', 'write', 'edit', 'glob', 'grep',
+    'job_output', 'job_kill', 'working_directory', 'web_search', 'web_fetch', 'present', 'run_code',
+    'sandbox_exec', 'read_image', 'office_render', 'convert_document']) {
+    assert.equal(typeof guardDenialFor(name), 'string', '应被 guard 硬拒绝：' + name)
+  }
+  for (const allowed of ['mesh_peers', 'mesh_dispatch', 'interconnect_send', 'team_task_list',
+    'subagent', 'send_message', 'schedule_create', 'todo_write', 'mcp__openviking__find', 'mcp__openviking__search']) {
+    assert.equal(guardDenialFor(allowed), undefined, '不应被 guard 拒绝：' + allowed)
+  }
+  assert.equal(typeof guardDenialFor('mcp__blender__execute_blender_code'), 'string', 'MCP 执行类必须拒绝')
+  assert.equal(guardDenialFor(''), undefined)
+  assert.equal(guardDenialFor(null), undefined)
+  assert.ok(GUARD_DENY_NAMES.includes('bash'))
+})
+
+test('1.3.0 guard：apply 安装 tools.guard 并在 effect dispose 时移除', () => {
+  const disposers = []
+  let guardFn = null
+  let guardDisposed = 0
+  const ctx = {
+    tools: {
+      definitions: () => [{ name: 'mesh_peers' }, { name: 'bash' }],
+      restrict: () => () => {},
+      guard(candidate) {
+        guardFn = candidate
+        return () => { guardDisposed += 1 }
+      },
+    },
+    on: () => () => {},
+    effect(setup) {
+      const dispose = setup()
+      if (typeof dispose === 'function') disposers.push(dispose)
+    },
+    logger: { warn() {}, info() {} },
+  }
+  applyButlerPreset(ctx, undefined)
+  assert.equal(typeof guardFn, 'function', '必须安装 guard')
+  assert.equal(typeof guardFn({ name: 'bash' }), 'string')
+  assert.equal(guardFn({ name: 'mesh_dispatch' }), undefined)
+  assert.equal(disposers.length, 2, 'restriction + guard 各一条 effect')
+  disposers[1]()
+  assert.equal(guardDisposed, 1, '卸载时 guard 要移除')
+})
+

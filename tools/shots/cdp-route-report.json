@@ -1,0 +1,583 @@
+{
+  "page": "public/index.html",
+  "generatedAt": "2026-11-28T19:06:32.996Z",
+  "checks": [
+    {
+      "name": "切到设置页且「网络路线」卡片可见",
+      "ok": true,
+      "detail": "page=settings cardWidth=840"
+    },
+    {
+      "name": "表格行数 = 设备数（fixture 4 台 → 4 行）",
+      "ok": true,
+      "detail": "rows=4 [server,cloud,mcloud,s5]"
+    },
+    {
+      "name": "托管设备下拉可改、外部设备（s5）下拉与「测试」禁用",
+      "ok": true,
+      "detail": "[[\"server\",false,false],[\"cloud\",false,false],[\"mcloud\",false,false],[\"s5\",true,true]]"
+    },
+    {
+      "name": "实际路线/延迟/最近失败原因来自快照（含 12ms、降级原因）",
+      "ok": true,
+      "detail": "[[\"server\",\"frp\",\"ssh 不可用：没有配置 sshCommand\"],[\"cloud\",\"ssh12 ms\",\"—\"],[\"mcloud\",\"iroh8 ms\",\"—\"],[\"s5\",\"未知\",\"外部链路（不由本插件承载）：只观测，路线偏好不会\"]]"
+    },
+    {
+      "name": "提示行写明数据路由与载波状态（api/butler/route · 载波 运行中）",
+      "ok": true,
+      "detail": "数据：api/butler/route · 载波 运行中 · iroh / 回退 ssh · 偏好文件正常"
+    },
+    {
+      "name": "1000 档无横向溢出（真机 ~999 宽）",
+      "ok": true,
+      "detail": "cardWidth=768 docOverflow=0"
+    },
+    {
+      "name": "820 档无横向溢出",
+      "ok": true,
+      "detail": "cardWidth=596 docOverflow=0 scrollWidth=820"
+    },
+    {
+      "name": "820 档走两行布局（理由列 white-space:normal，不被截成一条）",
+      "ok": true,
+      "detail": "whiteSpace=normal"
+    },
+    {
+      "name": "行内下拉真的 POST api/butler/route（同源、带注入 token、body 只含偏好）",
+      "ok": true,
+      "detail": "{\"devices\":{\"server\":{\"mode\":\"iroh\"}}} token=ok"
+    },
+    {
+      "name": "POST 后「测试」轮询把实际路线异步变更写成「已生效」（不假装即时）",
+      "ok": true,
+      "detail": "reason=已生效：iroh · 9 ms"
+    },
+    {
+      "name": "1440 档无横向溢出（保存后同布局）",
+      "ok": true,
+      "detail": "docOverflow=0 rows=0,0,0,0"
+    },
+    {
+      "name": "页面初始化无 route 相关未捕获异常（bootLog 里 initRouteSettings/renderRoute ok）",
+      "ok": true,
+      "detail": "boot=initRouteSettings:ok,renderRoute:ok errors=[]"
+    }
+  ],
+  "views": {
+    "820": {
+      "page": "settings",
+      "rowCount": 4,
+      "rows": [
+        {
+          "name": "server",
+          "actual": "frp",
+          "reason": "ssh 不可用：没有配置 sshCommand",
+          "reasonTone": "warn",
+          "selectDisabled": false,
+          "selectValue": "ssh",
+          "options": [
+            "auto",
+            "iroh",
+            "ssh",
+            "frp"
+          ],
+          "testDisabled": false,
+          "overflow": 0
+        },
+        {
+          "name": "cloud",
+          "actual": "ssh12 ms",
+          "reason": "—",
+          "reasonTone": null,
+          "selectDisabled": false,
+          "selectValue": "auto",
+          "options": [
+            "auto",
+            "ssh",
+            "frp"
+          ],
+          "testDisabled": false,
+          "overflow": 0
+        },
+        {
+          "name": "mcloud",
+          "actual": "iroh8 ms",
+          "reason": "—",
+          "reasonTone": null,
+          "selectDisabled": false,
+          "selectValue": "iroh",
+          "options": [
+            "auto",
+            "iroh",
+            "ssh"
+          ],
+          "testDisabled": false,
+          "overflow": 0
+        },
+        {
+          "name": "s5",
+          "actual": "未知",
+          "reason": "外部链路（不由本插件承载）：只观测，路线偏好不会自动生效",
+          "reasonTone": null,
+          "selectDisabled": true,
+          "selectValue": "auto",
+          "options": [
+            "auto"
+          ],
+          "testDisabled": true,
+          "overflow": 0
+        }
+      ],
+      "global": {
+        "value": "auto",
+        "disabled": false,
+        "options": [
+          "auto",
+          "iroh",
+          "ssh",
+          "frp"
+        ]
+      },
+      "hint": "数据：api/butler/route · 载波 运行中 · iroh / 回退 ssh · 偏好文件正常",
+      "hintShort": "数据：api/butler/route · 载波 运行中 · iroh / 回退 ssh · 偏好文件正常",
+      "cardVisible": true,
+      "cardWidth": 596,
+      "reasonWhiteSpace": "normal",
+      "layout": {
+        "innerWidth": 820,
+        "scrollWidth": 820,
+        "bodyScrollWidth": 820,
+        "overflow": 0
+      },
+      "bootLog": [
+        "initNav:ok",
+        "restorePanelState:ok",
+        "initActions:ok",
+        "initWriteChannel:ok",
+        "initComposerModel:ok",
+        "initBoardTabs:ok",
+        "initDialogueTabs:ok",
+        "initButlerDialog:ok",
+        "initOfficialView:ok",
+        "initTodos:ok",
+        "initRouteSettings:ok",
+        "initTierInteractions:ok",
+        "initDrawer:ok",
+        "initDialogPointerGuard:ok",
+        "resetDrawer:ok",
+        "renderTopology:ok",
+        "setTopoBadge:ok",
+        "renderButler:ok",
+        "renderDialog:ok",
+        "renderMemory:ok",
+        "renderChrome:ok",
+        "renderRoute:ok",
+        "renderBoardModule:ok",
+        "renderThreeQuestions:ok",
+        "renderHostModule:ok",
+        "renderContinuity:ok",
+        "renderContext:ok",
+        "markState:ok"
+      ],
+      "errors": []
+    },
+    "1000": {
+      "page": "settings",
+      "rowCount": 4,
+      "rows": [
+        {
+          "name": "server",
+          "actual": "frp",
+          "reason": "ssh 不可用：没有配置 sshCommand",
+          "reasonTone": "warn",
+          "selectDisabled": false,
+          "selectValue": "ssh",
+          "options": [
+            "auto",
+            "iroh",
+            "ssh",
+            "frp"
+          ],
+          "testDisabled": false,
+          "overflow": 0
+        },
+        {
+          "name": "cloud",
+          "actual": "ssh12 ms",
+          "reason": "—",
+          "reasonTone": null,
+          "selectDisabled": false,
+          "selectValue": "auto",
+          "options": [
+            "auto",
+            "ssh",
+            "frp"
+          ],
+          "testDisabled": false,
+          "overflow": 0
+        },
+        {
+          "name": "mcloud",
+          "actual": "iroh8 ms",
+          "reason": "—",
+          "reasonTone": null,
+          "selectDisabled": false,
+          "selectValue": "iroh",
+          "options": [
+            "auto",
+            "iroh",
+            "ssh"
+          ],
+          "testDisabled": false,
+          "overflow": 0
+        },
+        {
+          "name": "s5",
+          "actual": "未知",
+          "reason": "外部链路（不由本插件承载）：只观测，路线偏好不会自动生效",
+          "reasonTone": null,
+          "selectDisabled": true,
+          "selectValue": "auto",
+          "options": [
+            "auto"
+          ],
+          "testDisabled": true,
+          "overflow": 0
+        }
+      ],
+      "global": {
+        "value": "auto",
+        "disabled": false,
+        "options": [
+          "auto",
+          "iroh",
+          "ssh",
+          "frp"
+        ]
+      },
+      "hint": "数据：api/butler/route · 载波 运行中 · iroh / 回退 ssh · 偏好文件正常",
+      "hintShort": "数据：api/butler/route · 载波 运行中 · iroh / 回退 ssh · 偏好文件正常",
+      "cardVisible": true,
+      "cardWidth": 768,
+      "reasonWhiteSpace": "nowrap",
+      "layout": {
+        "innerWidth": 1000,
+        "scrollWidth": 1000,
+        "bodyScrollWidth": 1000,
+        "overflow": 0
+      },
+      "bootLog": [
+        "initNav:ok",
+        "restorePanelState:ok",
+        "initActions:ok",
+        "initWriteChannel:ok",
+        "initComposerModel:ok",
+        "initBoardTabs:ok",
+        "initDialogueTabs:ok",
+        "initButlerDialog:ok",
+        "initOfficialView:ok",
+        "initTodos:ok",
+        "initRouteSettings:ok",
+        "initTierInteractions:ok",
+        "initDrawer:ok",
+        "initDialogPointerGuard:ok",
+        "resetDrawer:ok",
+        "renderTopology:ok",
+        "setTopoBadge:ok",
+        "renderButler:ok",
+        "renderDialog:ok",
+        "renderMemory:ok",
+        "renderChrome:ok",
+        "renderRoute:ok",
+        "renderBoardModule:ok",
+        "renderThreeQuestions:ok",
+        "renderHostModule:ok",
+        "renderContinuity:ok",
+        "renderContext:ok",
+        "markState:ok"
+      ],
+      "errors": []
+    },
+    "1440": {
+      "page": "settings",
+      "rowCount": 4,
+      "rows": [
+        {
+          "name": "server",
+          "actual": "frp",
+          "reason": "ssh 不可用：没有配置 sshCommand",
+          "reasonTone": "warn",
+          "selectDisabled": false,
+          "selectValue": "ssh",
+          "options": [
+            "auto",
+            "iroh",
+            "ssh",
+            "frp"
+          ],
+          "testDisabled": false,
+          "overflow": 0
+        },
+        {
+          "name": "cloud",
+          "actual": "ssh12 ms",
+          "reason": "—",
+          "reasonTone": null,
+          "selectDisabled": false,
+          "selectValue": "auto",
+          "options": [
+            "auto",
+            "ssh",
+            "frp"
+          ],
+          "testDisabled": false,
+          "overflow": 0
+        },
+        {
+          "name": "mcloud",
+          "actual": "iroh8 ms",
+          "reason": "—",
+          "reasonTone": null,
+          "selectDisabled": false,
+          "selectValue": "iroh",
+          "options": [
+            "auto",
+            "iroh",
+            "ssh"
+          ],
+          "testDisabled": false,
+          "overflow": 0
+        },
+        {
+          "name": "s5",
+          "actual": "未知",
+          "reason": "外部链路（不由本插件承载）：只观测，路线偏好不会自动生效",
+          "reasonTone": null,
+          "selectDisabled": true,
+          "selectValue": "auto",
+          "options": [
+            "auto"
+          ],
+          "testDisabled": true,
+          "overflow": 0
+        }
+      ],
+      "global": {
+        "value": "auto",
+        "disabled": false,
+        "options": [
+          "auto",
+          "iroh",
+          "ssh",
+          "frp"
+        ]
+      },
+      "hint": "数据：api/butler/route · 载波 运行中 · iroh / 回退 ssh · 偏好文件正常",
+      "hintShort": "数据：api/butler/route · 载波 运行中 · iroh / 回退 ssh · 偏好文件正常",
+      "cardVisible": true,
+      "cardWidth": 840,
+      "reasonWhiteSpace": "nowrap",
+      "layout": {
+        "innerWidth": 1440,
+        "scrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "overflow": 0
+      },
+      "bootLog": [
+        "initNav:ok",
+        "restorePanelState:ok",
+        "initActions:ok",
+        "initWriteChannel:ok",
+        "initComposerModel:ok",
+        "initBoardTabs:ok",
+        "initDialogueTabs:ok",
+        "initButlerDialog:ok",
+        "initOfficialView:ok",
+        "initTodos:ok",
+        "initRouteSettings:ok",
+        "initTierInteractions:ok",
+        "initDrawer:ok",
+        "initDialogPointerGuard:ok",
+        "resetDrawer:ok",
+        "renderTopology:ok",
+        "setTopoBadge:ok",
+        "renderButler:ok",
+        "renderDialog:ok",
+        "renderMemory:ok",
+        "renderChrome:ok",
+        "renderRoute:ok",
+        "renderBoardModule:ok",
+        "renderThreeQuestions:ok",
+        "renderHostModule:ok",
+        "renderContinuity:ok",
+        "renderContext:ok",
+        "markState:ok"
+      ],
+      "errors": []
+    },
+    "1440-after-save": {
+      "page": "settings",
+      "rowCount": 4,
+      "rows": [
+        {
+          "name": "server",
+          "actual": "iroh9 ms",
+          "reason": "已生效：iroh · 9 ms",
+          "reasonTone": "ok",
+          "selectDisabled": false,
+          "selectValue": "iroh",
+          "options": [
+            "auto",
+            "iroh",
+            "ssh",
+            "frp"
+          ],
+          "testDisabled": false,
+          "overflow": 0
+        },
+        {
+          "name": "cloud",
+          "actual": "ssh12 ms",
+          "reason": "—",
+          "reasonTone": null,
+          "selectDisabled": false,
+          "selectValue": "auto",
+          "options": [
+            "auto",
+            "ssh",
+            "frp"
+          ],
+          "testDisabled": false,
+          "overflow": 0
+        },
+        {
+          "name": "mcloud",
+          "actual": "iroh8 ms",
+          "reason": "—",
+          "reasonTone": null,
+          "selectDisabled": false,
+          "selectValue": "iroh",
+          "options": [
+            "auto",
+            "iroh",
+            "ssh"
+          ],
+          "testDisabled": false,
+          "overflow": 0
+        },
+        {
+          "name": "s5",
+          "actual": "未知",
+          "reason": "外部链路（不由本插件承载）：只观测，路线偏好不会自动生效",
+          "reasonTone": null,
+          "selectDisabled": true,
+          "selectValue": "auto",
+          "options": [
+            "auto"
+          ],
+          "testDisabled": true,
+          "overflow": 0
+        }
+      ],
+      "global": {
+        "value": "auto",
+        "disabled": false,
+        "options": [
+          "auto",
+          "iroh",
+          "ssh",
+          "frp"
+        ]
+      },
+      "hint": "数据：api/butler/route · 载波 运行中 · iroh / 回退 ssh · 偏好文件正常",
+      "hintShort": "数据：api/butler/route · 载波 运行中 · iroh / 回退 ssh · 偏好文件正常",
+      "cardVisible": true,
+      "cardWidth": 840,
+      "reasonWhiteSpace": "nowrap",
+      "layout": {
+        "innerWidth": 1440,
+        "scrollWidth": 1440,
+        "bodyScrollWidth": 1440,
+        "overflow": 0
+      },
+      "bootLog": [
+        "initNav:ok",
+        "restorePanelState:ok",
+        "initActions:ok",
+        "initWriteChannel:ok",
+        "initComposerModel:ok",
+        "initBoardTabs:ok",
+        "initDialogueTabs:ok",
+        "initButlerDialog:ok",
+        "initOfficialView:ok",
+        "initTodos:ok",
+        "initRouteSettings:ok",
+        "initTierInteractions:ok",
+        "initDrawer:ok",
+        "initDialogPointerGuard:ok",
+        "resetDrawer:ok",
+        "renderTopology:ok",
+        "setTopoBadge:ok",
+        "renderButler:ok",
+        "renderDialog:ok",
+        "renderMemory:ok",
+        "renderChrome:ok",
+        "renderRoute:ok",
+        "renderBoardModule:ok",
+        "renderThreeQuestions:ok",
+        "renderHostModule:ok",
+        "renderContinuity:ok",
+        "renderContext:ok",
+        "markState:ok"
+      ],
+      "errors": []
+    },
+    "summary": {
+      "shot1440": {
+        "file": "shot-route-01-settings-1440.png",
+        "width": 1440,
+        "height": 1000
+      },
+      "shot1000": {
+        "file": "shot-route-02-settings-1000.png",
+        "width": 1000,
+        "height": 1000
+      },
+      "shot820": {
+        "file": "shot-route-03-settings-820.png",
+        "width": 820,
+        "height": 1000
+      }
+    }
+  },
+  "posts": [
+    {
+      "body": {
+        "devices": {
+          "server": {
+            "mode": "iroh"
+          }
+        }
+      },
+      "hasToken": true
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "tools/shots/shot-route-01-settings-1440.png",
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "file": "tools/shots/shot-route-02-settings-1000.png",
+      "width": 1000,
+      "height": 1000
+    },
+    {
+      "file": "tools/shots/shot-route-03-settings-820.png",
+      "width": 820,
+      "height": 1000
+    }
+  ],
+  "ok": true
+}

@@ -1,15 +1,15 @@
 {
   "file": "public/index.html",
-  "bytes": 423123,
-  "sha256": "3ec6e9f88b692cca19c1c923f707cdf2af58928c5aad11ec3e28ac796b634c75",
-  "checks": 297,
+  "bytes": 455340,
+  "sha256": "b71df9cd5906c21acffe8ba1c9ebcb3f132bd67da48cf48db9e9fed7be5ac8e7",
+  "checks": 308,
   "failed": 0,
   "pass": true,
   "results": [
     {
       "name": "文件存在且非空",
       "ok": true,
-      "detail": "423123 B"
+      "detail": "455340 B"
     },
     {
       "name": "无 UTF-8 BOM",
@@ -109,27 +109,27 @@
     {
       "name": "href 仅站内锚点 / SVG use",
       "ok": true,
-      "detail": "29 个 href"
+      "detail": "30 个 href"
     },
     {
       "name": "fetch 只有同源相对路径",
       "ok": true,
-      "detail": "共 6 处 fetch"
+      "detail": "共 7 处 fetch"
     },
     {
       "name": "老四条只读路由都读了",
       "ok": true,
-      "detail": "实际：api/cluster, api/board, api/host, api/tiers, api/alerts, api/butler/continuity, api/butler/context, api/butler/digest?days=1, api/butler/sessions, api/butler/dialog"
+      "detail": "实际：api/cluster, api/board, api/host, api/tiers, api/alerts, api/butler/continuity, api/butler/context, api/butler/digest?days=1, api/butler/sessions, api/butler/dialog, api/butler/route"
     },
     {
       "name": "驾驶舱两条新只读路由都读了（M0/M1）",
       "ok": true,
-      "detail": "api/butler/continuity, api/butler/context, api/butler/digest?days=1, api/butler/sessions, api/butler/dialog"
+      "detail": "api/butler/continuity, api/butler/context, api/butler/digest?days=1, api/butler/sessions, api/butler/dialog, api/butler/route"
     },
     {
       "name": "api 路径都是相对路径",
       "ok": true,
-      "detail": "api/cluster | api/board | api/host | api/tiers | api/alerts | api/butler/continuity | api/butler/context | api/butler/digest?days=1 | api/butler/sessions | api/butler/dialog"
+      "detail": "api/cluster | api/board | api/host | api/tiers | api/alerts | api/butler/continuity | api/butler/context | api/butler/digest?days=1 | api/butler/sessions | api/butler/dialog | api/butler/route"
     },
     {
       "name": "没有写死任何 api 外部地址",
@@ -169,7 +169,7 @@
     {
       "name": "CSS 花括号配平",
       "ok": true,
-      "detail": "683 { / 683 }"
+      "detail": "717 { / 717 }"
     },
     {
       "name": "页面标题是「大管家」",
@@ -672,12 +672,12 @@
       "detail": ""
     },
     {
-      "name": "设置页版本是 1.2.0",
+      "name": "设置页版本是 1.3.0",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "页脚版本是 1.2.0",
+      "name": "页脚版本是 1.3.0",
       "ok": true,
       "detail": ""
     },
@@ -703,6 +703,41 @@
     },
     {
       "name": "设置页写明重启要求",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "设置页有「网络路线」区块（卡片 / 表格 / 全局默认 / 刷新按钮）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "网络路线表格行数 = 快照设备数（纯函数实测：4 设备 → 4 行，名字/顺序一致）",
+      "ok": true,
+      "detail": "rows=4 names=server,cloud,mcloud,s5"
+    },
+    {
+      "name": "网络路线按设备逐行建 DOM（data-device 行由快照渲染，不是静态假行）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "行内下拉/全局默认会 POST api/butler/route（同源、带注入 token、只发偏好）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "外部链路（managed:false）不给切换：下拉与「测试」按钮都禁用并写明原因",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "实际路线异步生效不假装即时（保存后自动跑「测试」轮询；6 秒超时如实回执）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "820 档不溢出（≤900px 两行布局：理由列独占一行，文本列 minmax(0,…) 可收缩、标题不换行）",
       "ok": true,
       "detail": ""
     },
@@ -977,6 +1012,26 @@
       "detail": ""
     },
     {
+      "name": "1.3.0 工具条「打开官方会话」按钮（真会话桥 → 官方 openSession）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1.3.0 绑定条置顶按钮 + 放置状态提示（官方 pin，失败不影响其它功能）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1.3.0 首次 ensure 只做一次（空配置才自动建；会话丢失不自动重建）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1.3.0 真会话桥超时兜底（点了没反应必给提示，不静默）",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "切到别的会话只读查看（写通道只对专属会话）",
       "ok": true,
       "detail": ""
@@ -1039,12 +1094,12 @@
     {
       "name": "关键 id 齐全",
       "ok": true,
-      "detail": "136 个都在"
+      "detail": "139 个都在"
     },
     {
       "name": "页面 id 不重复",
       "ok": true,
-      "detail": "218 个静态 id"
+      "detail": "227 个静态 id"
     },
     {
       "name": "XSS 防护：动态文本过 esc()",

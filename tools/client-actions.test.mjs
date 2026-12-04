@@ -47,7 +47,7 @@ async function loadClientBundle() {
   const definition = captured[0]
   assert.equal(definition.id, 'dsh-html-panel')
   const reactStub = {
-    createElement: () => null,
+    createElement: (type, props, ...children) => ({ type, props, children }),
     useRef: () => ({ current: null }),
   }
   const mod = definition.factory(spec => {
@@ -61,13 +61,20 @@ async function loadClientBundle() {
   return { mod, hook, listeners, sandbox }
 }
 
-/** uiWorkspace stub recording startSession calls. */
+/** uiWorkspace stub recording startSession/openSession/pinSession calls. */
 function fakeUiWorkspace() {
   const calls = []
   return {
     calls,
     startSession(workspaceId, options) {
-      calls.push({ workspaceId, options })
+      calls.push({ kind: 'startSession', workspaceId, options })
+    },
+    openSession(sessionId) {
+      calls.push({ kind: 'openSession', sessionId })
+    },
+    pinSession(sessionId) {
+      calls.push({ kind: 'pinSession', sessionId })
+      return Promise.resolve()
     },
   }
 }
@@ -134,6 +141,127 @@ test('dispatch-draft opens a real draft with the mesh_dispatch prompt appended',
   assert.equal(call.options.whenDraftExists, 'append')
   assert.match(call.options.prompt, /mesh_task_create/)
   assert.match(call.options.prompt, /mesh_dispatch/)
+})
+
+test('open-session calls the real uiWorkspace.openSession(id) (official one-click jump)', async () => {
+  const { hook } = await loadClientBundle()
+  const uiWorkspace = fakeUiWorkspace()
+  const sessionId = 'session-c398dc6d-07d9-4493-addf-adc701bc29b3'
+  const result = hook.runClientAction('open-session', { get: name => (name === 'uiWorkspace' ? uiWorkspace : undefined) }, { sessionId })
+  assert.equal(result.ok, true)
+  assert.equal(result.code, 'session-opened')
+  assert.equal(result.sessionId, sessionId)
+  assert.match(result.detail, /uiWorkspace\.openSession/)
+  assert.deepEqual(uiWorkspace.calls, [{ kind: 'openSession', sessionId }])
+})
+
+test('open-session refuses malformed ids before touching any service', async () => {
+  const { hook } = await loadClientBundle()
+  const uiWorkspace = fakeUiWorkspace()
+  for (const sessionId of ['', 's-butler', 'session-x', 'session-bad id', 'session-' + 'x'.repeat(200), null, 42, {}]) {
+    const result = hook.runClientAction('open-session', { get: () => uiWorkspace }, { sessionId })
+    assert.equal(result.ok, false, '非法 id 应拒绝：' + JSON.stringify(sessionId))
+    assert.equal(result.code, 'bad-session-id')
+  }
+  assert.equal(uiWorkspace.calls.length, 0, '非法 id 不能调用任何 client 服务')
+})
+
+test('open-session without uiWorkspace.openSession is an honest unsupported reply', async () => {
+  const { hook } = await loadClientBundle()
+  const result = hook.runClientAction('open-session', { get: () => ({ startSession() {} }) }, { sessionId: 'session-12345678' })
+  assert.equal(result.ok, false)
+  assert.equal(result.unsupported, true)
+  assert.equal(result.code, 'ui-workspace-unavailable')
+  assert.match(result.reason, /重启 DSH/)
+})
+
+test('open-session surfaces a throwing openSession as a readable failure', async () => {
+  const { hook } = await loadClientBundle()
+  const uiWorkspace = { openSession() { throw new Error('navigation store gone') } }
+  const result = hook.runClientAction('open-session', { get: () => uiWorkspace }, { sessionId: 'session-12345678' })
+  assert.equal(result.ok, false)
+  assert.equal(result.code, 'open-session-failed')
+  assert.match(result.reason, /navigation store gone/)
+})
+
+test('pin-session awaits the official uiWorkspace.pinSession(id) and reports success', async () => {
+  const { hook } = await loadClientBundle()
+  const uiWorkspace = fakeUiWorkspace()
+  const sessionId = 'session-c398dc6d-07d9-4493-addf-adc701bc29b3'
+  const result = await hook.runClientAction('pin-session', { get: name => (name === 'uiWorkspace' ? uiWorkspace : undefined) }, { sessionId })
+  assert.equal(result.ok, true)
+  assert.equal(result.code, 'session-pinned')
+  assert.match(result.detail, /uiWorkspace\.pinSession/)
+  assert.deepEqual(uiWorkspace.calls, [{ kind: 'pinSession', sessionId }])
+})
+
+test('pin-session failure becomes a readable receipt instead of a throw', async () => {
+  const { hook } = await loadClientBundle()
+  const uiWorkspace = {
+    pinSession() { return Promise.reject(new Error('pin rejected by host')) },
+  }
+  const result = await hook.runClientAction('pin-session', { get: () => uiWorkspace }, { sessionId: 'session-12345678' })
+  assert.equal(result.ok, false)
+  assert.equal(result.code, 'pin-session-failed')
+  assert.match(result.reason, /置顶失败/)
+  assert.match(result.reason, /pin rejected by host/)
+  assert.equal(/ at /.test(result.reason), false, '不得把 stack 回给页面')
+})
+
+test('open-session / pin-session appear in the whitelist reported to tests', async () => {
+  const { hook } = await loadClientBundle()
+  for (const action of ['open-session', 'pin-session']) {
+    assert.ok(hook.CLIENT_ACTIONS.includes(action), 'CLIENT_ACTIONS 缺：' + action)
+  }
+  assert.equal(hook.CLIENT_ACTIONS.includes('open-calculator'), false)
+})
+
+test('message bridge: 面板 postMessage open-session/pin-session → 真实调用官方 uiWorkspace', async () => {
+  const { mod, listeners } = await loadClientBundle()
+  const uiWorkspace = fakeUiWorkspace()
+  const registrations = []
+  const ctx = {
+    get: () => uiWorkspace,
+    effect: fn => fn(),
+    slots: {
+      inject: (slot, callback) => callback(),
+      register: (options, component) => { registrations.push({ options, component }); return () => {} },
+    },
+  }
+  mod.apply(ctx)
+  const main = registrations.find(item => item.options.name === 'main')
+  assert.ok(main && typeof main.component === 'function', '必须注册 main 组件')
+  // 渲染组件到「假 React 树」，取出 iframe 的 ref 回调并挂一个假 contentWindow。
+  const tree = main.component()
+  const iframe = tree && Array.isArray(tree.children) ? tree.children[0] : null
+  assert.ok(iframe && iframe.props && typeof iframe.props.ref === 'function', '组件必须给 iframe 挂 ref')
+  const replies = []
+  const fakeElement = { contentWindow: { postMessage: (message, origin) => replies.push({ message, origin }) } }
+  iframe.props.ref(fakeElement)
+  const messageHandler = listeners.find(item => item.name === 'message').fn
+  const sessionId = 'session-c398dc6d-07d9-4493-addf-adc701bc29b3'
+
+  messageHandler({ source: fakeElement.contentWindow, data: { type: 'panel-action', action: 'open-session', requestId: 'r-open', sessionId } })
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.deepEqual(uiWorkspace.calls[0], { kind: 'openSession', sessionId }, '消息桥必须真的调用 openSession')
+  assert.equal(replies.at(-1).message.type, 'panel-action-result')
+  assert.equal(replies.at(-1).message.requestId, 'r-open')
+  assert.equal(replies.at(-1).message.ok, true)
+  assert.equal(replies.at(-1).message.code, 'session-opened')
+
+  messageHandler({ source: fakeElement.contentWindow, data: { type: 'panel-action', action: 'pin-session', requestId: 'r-pin', sessionId } })
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.deepEqual(uiWorkspace.calls[1], { kind: 'pinSession', sessionId }, '消息桥必须真的调用 pinSession')
+  assert.equal(replies.at(-1).message.requestId, 'r-pin')
+  assert.equal(replies.at(-1).message.ok, true)
+  assert.equal(replies.at(-1).message.code, 'session-pinned')
+
+  // 非法 id 经消息桥也必须是可读失败回执（不是静默）。
+  messageHandler({ source: fakeElement.contentWindow, data: { type: 'panel-action', action: 'open-session', requestId: 'r-bad', sessionId: 'not-a-session' } })
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.equal(replies.at(-1).message.requestId, 'r-bad')
+  assert.equal(replies.at(-1).message.ok, false)
+  assert.equal(replies.at(-1).message.code, 'bad-session-id')
 })
 
 test('apply() mounts the slots and listens for panel messages without touching DOM of the page', async () => {

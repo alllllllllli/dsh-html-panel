@@ -54,6 +54,44 @@
 
 ---
 
+## 1.3.0 真会话桥（打开/置顶官方会话）· 大管家身份 fail-closed · 设置页网络路线
+
+> 目标：把「大管家」从看板推进到**真会话可操作**——页面能一键打开/置顶官方绑定会话；同时把身份与写通道
+> 做成 **fail-closed**（不是领导预设就停写/停建），并补上 1.2.0 承诺的「设置页网络路线」UI。
+
+- **真会话桥（页面 → 宿主客户端）**：工具条新增「打开官方会话」、绑定条新增「置顶」按钮；页面 iframe 拿不到
+  DSH client 服务，改为 postMessage 报真实 `sessionId`，由 `lib/client.js` 调官方
+  `uiWorkspace.openSession` / `pinSession`（与侧栏点会话 / 右键置顶是同一个官方入口）；id 先按
+  `session-<uuid>` 形状校验，成功/失败都给结构化人话回执；两个动作各 8 秒超时兜底，**点了没反应必给提示**。
+- **`api/butler/sessions` 附带会话放置状态（fail-open）**：`binding` 上新增
+  `placementAvailable / pinned / inWorkspace / workspaceTitle`（只读宿主 `workspaceRegistry`；读不到就
+  `placementAvailable:false` 显示「置顶状态未知」），**不影响会话清单本身**。
+- **首次 ensure 只做一次**：配置为空时自动创建专属会话一次；会话丢失只给「重建」按钮，**不自动重建**。
+- **大管家身份 fail-closed**：`POST api/butler/session` 创建/重建必须带 `agentPreset: butler-lead`——
+  预设为空 → 400 `preset-required`；宿主没回读实际预设 → 503 `preset-unverified`；回读不符 → 502
+  `preset-mismatch`，且**都不写回配置**。写通道 `POST api/butler/say` 发送前核对绑定会话**实际**预设：
+  不符 409 `preset-mismatch`、读不到 503 `preset-unverified`，**宁可停写**；成功结果缓存 30 秒，失败不缓存。
+- **领导预设静态 guard 兜底**：除 `restrict` 白名单外，再装官方 `ctx.tools.guard()` 做**执行期单调拒绝**——
+  shell / 文件 / 浏览器 / 任务 / 办公 / 转换 / MCP 执行类工具一律硬拒，只放行沟通类与只读记忆检索
+  （`mcp__openviking__find/search`），防新工具、竞态或别的插件误挂绕过可见性。
+- **设置页「网络路线」**（1.2.0 只有 API，本版补 UI）：每台设备一行（偏好下拉 / 实际路线 / 延迟 / 最近失败
+  原因）；`POST api/butler/route` 只保存偏好（同源 + 注入 token），实际路线**异步生效**——「测试」轮询最多
+  6 秒后如实写「已生效 / 未生效」；外部链路（`managed:false`，如 adb 转发）只观测、**不给切换**；
+  1440 / 1000 / 820 三档无横向溢出（820 档两行布局，理由列独占一行）。
+- **可选项 `butler.model`**：不配 = 跟随宿主 `agent-default-model`（**不硬编码**）；配了就在新建会话上按官方
+  `selectModel` 固定一次，模型固定失败不影响会话创建/预设结论，如实回报 `modelApplied:false`。
+- **桌面渲染路径与 1.2.0 一致**：桌面壳仍走自绘 Markdown 会话视图（官方 iframe 在 Electron `dsh-app:` 下无法
+  引导），网页版保留官方同源 iframe；本批**不改**渲染路径。
+- **需重启生效**：本版含 `lib/`（宿主）改动，**更新后必须重启 DSH**；`public/index.html` 刷新即生效。
+- 工具与测试：`node --test tools/*.test.mjs` **316/316**、`check-page` **PASS 308/308**、`func-audit` **17/17**；
+  新增 `tools/cdp-route.mjs` 真机 e2e（设置页网络路线：3 档宽度无溢出 + 真实 POST + 异步生效），
+  证据在 `tools/shots/cdp-route-report.json` 与 `tools/shots/shot-route-0[1-3]-settings-*.png`。
+- **诚实声明 / 已知债**：真会话桥依赖官方 `uiWorkspace.openSession/pinSession`——宿主没提供时页面如实显示
+  「官方会话入口未加载」，不假装已切换；网络路线只改**偏好**，实际生效由承载层异步完成（如实回执）；
+  1.2.0 的已知债（网页去壳依赖官方 CSS 私有类名、桌面 Markdown 为极简实现）本版不变。
+
+---
+
 ## 1.2.0 中栏渲染路径：桌面自绘 Markdown 视图 · 网页官方 iframe · 网络路线偏好
 
 > 目标：让大管家中栏在**桌面壳与网页版**都能用——桌面壳改用自绘 Markdown 会话视图（输入框始终可用），

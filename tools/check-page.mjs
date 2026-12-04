@@ -268,7 +268,7 @@ check('回执四态 CSS 类齐全', ['ok', 'fail', 'unsupported', 'pending'].eve
 check('动作按钮都由动作白名单驱动', /const ACTION_RUNNERS = \{/.test(html) && ['new-session', 'dispatch', 'board', 'notes', 'latest-report', 'open-reports-folder', 'restart-dsh'].every(id => new RegExp("'" + id + "': run").test(html)))
 check('新会话走 DSH 客户端消息', /window\.parent\.postMessage\(\{ type: 'panel-action'/.test(html) && /panel-action-result/.test(html) && /requestId/.test(html))
 check('客户端动作有超时与独立打开说明', /CLIENT_ACTION_TIMEOUT_MS = 2500/.test(html) && html.includes('client.js 改动需重启 DSH 后生效') && html.includes('当前页面不在 DSH 面板 iframe 里'))
-check('客户端无响应回执写明超时原因', html.includes('client-timeout') && html.includes('DSH 客户端 2.5 秒内没响应动作'))
+check('客户端无响应回执写明超时原因', html.includes('client-timeout') && /秒内没响应动作/.test(html) && /CLIENT_ACTION_TIMEOUT_MS/.test(html))
 check('派发任务不伪造：写明替代方式', html.includes('面板不能直接调 mesh_* 工具') && html.includes('dispatch-draft'))
 check('宿主动作三件套在页面用到', ['probe-memory', 'latest-report', 'open-reports-folder'].every(id => html.includes(id)))
 check('宿主路由缺失/失败有可读原因', html.includes('action-route-missing') && html.includes('action-unreachable') && html.includes('action-bad-response'))
@@ -299,14 +299,81 @@ check('设备/链路列表接真实字段', /function renderClusterList\(/.test(
 /* ---------- 13. 记忆 / 设置页 ---------- */
 check('记忆页真探测入口', /id="memoryProbe"/.test(html) && /fireAction\('notes'\)/.test(html))
 check('记忆状态文案来自真实回执', /state\.memory = \{ kind: 'ok'/.test(html) && /state\.memory = \{ kind: 'fail'/.test(html))
-check('设置页版本是 1.2.0', /id="setVersion">1\.2\.0</.test(html) && /setVersion\.textContent = '1\.2\.0'/.test(html))
+check('设置页版本是 1.3.0', /id="setVersion">1\.3\.0</.test(html) && /setVersion\.textContent = '1\.3\.0'/.test(html))
 /* 0.9.5：页脚版本行精简为「v0.9.x · 驾驶舱」，副标全文移到 title（信息不丢，只是不常驻占位）。 */
-check('页脚版本是 1.2.0', /v1\.2\.0 · 驾驶舱</.test(html) && /title="驾驶舱 · 写通道 M2 · 模型\/档位 · 自诊断"/.test(html))
+check('页脚版本是 1.3.0', /v1\.3\.0 · 驾驶舱</.test(html) && /title="驾驶舱 · 写通道 M2 · 模型\/档位 · 自诊断"/.test(html))
 check('设置页列出七条只读路由', /api\/cluster · api\/board · api\/host · api\/tiers · api\/alerts · api\/butler\/sessions · api\/butler\/dialog/.test(html))
 check('设置页列出写通道路由（say/session）', /POST api\/butler\/say/.test(html) && /POST api\/butler\/session/.test(html))
 check('设置页数据源接真实字段', /id="setBoard"/.test(html) && /id="setTiersSource"/.test(html) && /id="setHost"/.test(html) && /id="setButler"/.test(html))
 check('设置页显示专属会话与写通道现场状态', /id="setPinned"/.test(html) && /id="setWrite"/.test(html) && /function writeChannelState\(/.test(html))
 check('设置页写明重启要求', /api\/butler\/sessions/.test(html) && /official 段/.test(html) && /需重启 DSH 后才生效/.test(html))
+
+/* ---------- 13.2 1.3.0：网络路线（设置页；GET/POST api/butler/route） ---------- */
+check('设置页有「网络路线」区块（卡片 / 表格 / 全局默认 / 刷新按钮）',
+  /id="routeCard"/.test(html) && /id="routeTable"/.test(html) && /id="routeDefault"/.test(html) &&
+  /id="routeRefresh"/.test(html) && html.includes('网络路线'))
+/*
+ * 纯函数 routeRowsOf 从页面里抽出来在 Node 里实跑：行数必须严格等于快照设备数，
+ * 顺序与设备名一致（不做假行、不漏行、不按设备名过滤）。
+ */
+const routeBegin = html.indexOf('/* __DSHHP_ROUTE_BEGIN__ */')
+const routeEnd = html.indexOf('/* __DSHHP_ROUTE_END__ */')
+let routeRowsFn = null
+let routeRowsError = ''
+if (routeBegin === -1 || routeEnd <= routeBegin) {
+  routeRowsError = '页面里找不到 __DSHHP_ROUTE_BEGIN__/END 纯函数标记'
+} else {
+  try {
+    const routeCode = html.slice(routeBegin + '/* __DSHHP_ROUTE_BEGIN__ */'.length, routeEnd)
+    routeRowsFn = new Function(routeCode + '\nreturn routeRowsOf;')()
+  } catch (error) {
+    routeRowsError = String((error && error.message) || error)
+  }
+}
+const ROUTE_FIXTURE = {
+  prefs: { default: 'auto', devices: {} },
+  devices: [
+    { name: 'server', managed: true, preference: 'ssh', preferenceSource: 'device', health: 'up',
+      actual: { mode: 'ssh', fallback: false, source: 'carrier' }, latencyMs: 12,
+      availableModes: ['auto', 'iroh', 'ssh', 'frp'], degradedReason: null, lastError: null },
+    { name: 'cloud', managed: true, preference: 'auto', preferenceSource: 'auto', health: 'degraded',
+      actual: { mode: 'frp', fallback: true, source: 'carrier' }, latencyMs: null,
+      availableModes: ['auto', 'frp'], degradedReason: 'ssh 不可用：没有配置 sshCommand', lastError: null },
+    { name: 'mcloud', managed: true, preference: 'iroh', preferenceSource: 'device', health: 'down',
+      actual: { mode: null, fallback: false, source: 'carrier' }, latencyMs: null,
+      availableModes: ['auto', 'iroh'], degradedReason: null, lastError: '探活失败：timeout' },
+    { name: 's5', managed: false, preference: 'auto', preferenceSource: 'auto', health: 'down',
+      actual: { mode: null, fallback: false, source: 'external' }, latencyMs: null,
+      availableModes: ['auto'], degradedReason: null, lastError: null, note: '外部链路（不由本插件承载）：只观测' },
+  ],
+}
+let routeRows = []
+try {
+  routeRows = routeRowsFn ? routeRowsFn(ROUTE_FIXTURE) : []
+} catch (error) {
+  routeRowsError = routeRowsError || String((error && error.message) || error)
+}
+check('网络路线表格行数 = 快照设备数（纯函数实测：4 设备 → 4 行，名字/顺序一致）',
+  routeRowsError === '' && routeRows.length === ROUTE_FIXTURE.devices.length &&
+  routeRows.map(row => row.name).join(',') === 'server,cloud,mcloud,s5',
+  routeRowsError || ('rows=' + routeRows.length + ' names=' + routeRows.map(row => row.name).join(',')))
+check('网络路线按设备逐行建 DOM（data-device 行由快照渲染，不是静态假行）',
+  /function renderRoute\(/.test(html) && /rows\.forEach\(function \(view\)/.test(html) &&
+  /row\.setAttribute\('data-device', view\.name\)/.test(html))
+check('行内下拉/全局默认会 POST api/butler/route（同源、带注入 token、只发偏好）',
+  /fetch\('api\/butler\/route'/.test(html) && /method: 'POST'/.test(html) &&
+  /'x-butler-write-token': INJECTED_WRITE\.token/.test(html) &&
+  /payload\.devices\[name\] = \{ mode: select\.value \}/.test(html) && /saveRoutePrefs\(\{ default: globalSelect\.value \}/.test(html))
+check('外部链路（managed:false）不给切换：下拉与「测试」按钮都禁用并写明原因',
+  /select\.disabled = !view\.managed/.test(html) && /testButton\.disabled = !view\.managed/.test(html) &&
+  /外部链路（不由本插件承载）/.test(html))
+check('实际路线异步生效不假装即时（保存后自动跑「测试」轮询；6 秒超时如实回执）',
+  /ROUTE_TEST_TIMEOUT_MS = 6000/.test(html) && /function testRouteDevice\(/.test(html) &&
+  /status: 'timeout'/.test(html) && /秒内生效/.test(html))
+check('820 档不溢出（≤900px 两行布局：理由列独占一行，文本列 minmax(0,…) 可收缩、标题不换行）',
+  /@media \(max-width:900px\)\{[\s\S]{0,1800}\.route-row\{grid-template-columns:minmax\(84px,1\.2fr\) minmax\(76px,1fr\) 96px 48px;grid-template-areas:"name actual mode test" "reason reason reason reason"/.test(html) &&
+  /\.route-reason\{grid-area:reason;white-space:normal/.test(html) &&
+  /#route-h\{white-space:nowrap\}/.test(html))
 
 /* ---------- 13.5 一行细状态条（0.8.0，替代 0.5.0 三问条主位） ---------- */
 check('细状态条容器在（statusBar + 展开按钮 + 详情面板）', /id="statusBar"/.test(html) && /id="statusToggle"/.test(html) && /id="statusDetail"/.test(html) && /aria-label="状态条/.test(html))
@@ -371,6 +438,25 @@ check('专属会话 pin 标签「大管家 · 常驻」+ 配置固定文案', /i
 check('领导预设标注：agentPreset → 名字后加「· 领导预设」', /function butlerLabelOf\(/.test(html) && /' · 领导预设'/.test(html) && /binding\.agentPreset/.test(html) && /butlerLabelOf\(bindingOf\(\)\)/.test(html))
 check('还没建会话时给「创建专属会话」（ensure），不存在时给「重建专属会话」（rebuild）', /needCreate \? '创建专属会话' : '重建专属会话'/.test(html) && /专属会话尚未创建：/.test(html) && /'rebuild' : 'ensure'/.test(html))
 check('专属会话丢失：显示原因 + 重建按钮（不静默回退）', /大管家会话不存在：/.test(html) && /id="rebuildBtn"/.test(html) && /function rebuildButlerSession\(/.test(html) && /missingPinned/.test(html))
+/* ---------- 13.8b 1.3.0：真会话一键直达 / 置顶 / 首次 ensure ---------- */
+check('1.3.0 工具条「打开官方会话」按钮（真会话桥 → 官方 openSession）',
+  /<button class="icon-btn" type="button" id="openOfficialBtn"/.test(html) && /#i-monitor/.test(html) &&
+  /function openButlerSession\(/.test(html) && /callClient\('open-session'/.test(html) &&
+  /uiWorkspace\.openSession/.test(html) && /打开官方会话失败：/.test(html) && /官方会话入口未加载：/.test(html) &&
+  /open\.addEventListener\('click', function \(\) \{ void openButlerSession\(\); \}\)/.test(html))
+check('1.3.0 绑定条置顶按钮 + 放置状态提示（官方 pin，失败不影响其它功能）',
+  /id="pinBtn"/.test(html) && /id="placeTag"/.test(html) && /function pinButlerSession\(/.test(html) &&
+  /callClient\('pin-session'/.test(html) &&
+  /' · 已置顶' : ' · 未置顶'/.test(html) && /置顶状态未知/.test(html) && /置顶失败：/.test(html) &&
+  /pin\.addEventListener\('click', function \(\) \{ void pinButlerSession\(\); \}\)/.test(html) &&
+  /binding\.placementAvailable === true/.test(html))
+check('1.3.0 首次 ensure 只做一次（空配置才自动建；会话丢失不自动重建）',
+  /function maybeAutoEnsure\(/.test(html) && /autoEnsureAttempted/.test(html) &&
+  /binding\.sessionId !== ''\) return/.test(html) && /void rebuildButlerSession\(\)/.test(html) &&
+  /safeStep\('initButlerSessionActions', initButlerSessionActions\)/.test(html))
+check('1.3.0 真会话桥超时兜底（点了没反应必给提示，不静默）',
+  /OPEN_SESSION_TIMEOUT_MS = 8000/.test(html) && /PIN_SESSION_TIMEOUT_MS = 8000/.test(html) &&
+  /秒内没响应动作/.test(html) && /pendingClientActions/.test(html))
 check('切到别的会话只读查看（写通道只对专属会话）', /当前查看的是其它会话（只读）/.test(html) && /手动选择 · 只读/.test(html) && /当前是自动绑定：写通道只对配置里的专属大管家会话生效/.test(html))
 check('空/不可用诚实提示（找不到会话不编对话）', /真实对话路由尚未加载/.test(html) && /对话不可用：/.test(html) && /该会话还没有消息/.test(html) && /不显示任何示例对话/.test(html))
 check('顶部显示绑定会话标题与真实状态点', /id="sessTitle"/.test(html) && /id="dlgStateText"/.test(html) && /id="dlgDot"/.test(html) && /id="bindMode"/.test(html) && /function renderDialogHeader\(/.test(html))
@@ -403,7 +489,8 @@ const requiredIds = ['toast', 'chipStale', 'chipStaleText', 'statDevices', 'stat
   'officialCard', 'officialList', 'officialEmpty', 'officialHint', 'officialCount', 'officialLegend', 'setAlerts',
   'navUnread', 'contUptime', 'contRebuild', 'restoreNote', 'pillContext', 'pillContextWrap',
   'digestBtn', 'digestPanel', 'digestMeta', 'digestBody', 'closeDigest',
-  'officialView', 'officialNote', 'officialNoteText', 'officialRetry', 'composerDock', 'viewModeTag']
+  'officialView', 'officialNote', 'officialNoteText', 'officialRetry', 'composerDock', 'viewModeTag',
+  'openOfficialBtn', 'placeTag', 'pinBtn']
 const markupOnly = stripRawText(html)
 const missingIds = requiredIds.filter(id => !new RegExp('id="' + id + '"').test(markupOnly))
 check('关键 id 齐全', missingIds.length === 0, missingIds.join(',') || requiredIds.length + ' 个都在')

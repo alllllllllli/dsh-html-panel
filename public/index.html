@@ -878,6 +878,50 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
 .kv-list span{color:var(--label-secondary);overflow-wrap:anywhere}
 .card .muted{margin:0}
 
+/* ---------- 1.3.0：网络路线（设置页；只做一块表格，全部用现有 token） ---------- */
+.route-card{gap:8px}
+.route-global{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font:400 11.5px/18px var(--font);color:var(--label-tertiary);white-space:nowrap}
+.route-hint{margin:0;font-size:11.5px;line-height:17px;color:var(--label-caption);overflow-wrap:anywhere}
+.route-table{display:flex;flex-direction:column;min-width:0}
+.route-row{
+  display:grid;grid-template-columns:minmax(84px,.9fr) 118px 108px 52px minmax(0,1.5fr);
+  gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--border-l1);min-width:0;
+}
+.route-row.route-th{border-top:0;padding:0 0 3px;font-size:10.5px;line-height:15px;color:var(--label-caption)}
+.route-name{display:flex;align-items:center;gap:6px;min-width:0}
+.route-name b{font-size:12.5px;font-weight:550;color:var(--label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.route-tag{flex:0 0 auto;font-size:9.5px;line-height:14px;padding:0 4px;border:1px solid var(--border-l1);border-radius:var(--radius-xs);color:var(--label-caption)}
+.route-actual{font-family:var(--mono);font-size:11px;color:var(--label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.route-actual.up{color:var(--green-soft)}
+.route-actual.degraded{color:var(--amber)}
+.route-actual.down{color:var(--label-caption)}
+.route-rtt{margin-left:6px;font-family:var(--mono);font-size:10px;color:var(--label-caption)}
+.route-select{
+  width:100%;max-width:108px;height:26px;padding:0 4px;border-radius:var(--radius-sm);
+  border:1px solid var(--border-l2);background:var(--bg-base);color:var(--label-primary);
+  font:inherit;font-size:11.5px;color-scheme:dark;
+}
+.route-select:disabled{opacity:.55;cursor:not-allowed}
+.route-test{height:26px;padding:0 8px;font-size:11.5px}
+.route-reason{min-width:0;font-size:11px;line-height:16px;color:var(--label-caption);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.route-reason[data-tone="warn"]{color:var(--amber)}
+.route-reason[data-tone="bad"]{color:var(--red)}
+.route-reason[data-tone="ok"]{color:var(--green-soft)}
+.route-empty{margin:4px 0 0;font-size:12px;line-height:18px;color:var(--label-caption)}
+@media (max-width:900px){
+  .route-card .card-h{flex-wrap:wrap}
+  #route-h{white-space:nowrap}
+  .route-global{margin-left:0;order:3;width:100%;justify-content:space-between}
+  #routeRefresh{order:2;margin-left:auto}
+  .route-row{grid-template-columns:minmax(84px,1.2fr) minmax(76px,1fr) 96px 48px;grid-template-areas:"name actual mode test" "reason reason reason reason";row-gap:1px}
+  .route-name{grid-area:name}
+  .route-actual{grid-area:actual}
+  .route-select{grid-area:mode;max-width:96px}
+  .route-test{grid-area:test}
+  .route-reason{grid-area:reason;white-space:normal;font-size:10.5px;line-height:15px}
+  .route-th{display:none}
+}
+
 /* ---------- 右侧：降级 / 数据来源提示 ---------- */
 .degraded{
   font-size:10px;line-height:15px;padding:0 6px;border-radius:var(--radius-xs);
@@ -1197,7 +1241,7 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
     <div class="side-foot">
       <div class="sf-1"><i class="dot run" id="sfDot"></i><span id="sfText">本机在线</span><span class="sf-dev" id="sfDev">—</span></div>
       <div class="sf-sub" id="sfSub">链路数据载入中…</div>
-      <div class="sf-ver" id="sfVer" title="驾驶舱 · 写通道 M2 · 模型/档位 · 自诊断">v1.2.0 · 驾驶舱</div>
+      <div class="sf-ver" id="sfVer" title="驾驶舱 · 写通道 M2 · 模型/档位 · 自诊断">v1.3.0 · 驾驶舱</div>
     </div>
   </aside>
 
@@ -1218,6 +1262,7 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
             <span class="stat stat-extra"><svg class="i"><use href="#i-db"></use></svg><span id="statBoard">板上数据载入中…</span></span>
           </div>
           <div class="head-actions">
+            <button class="icon-btn" type="button" id="openOfficialBtn" title="打开官方会话（绑定载入后可用）" aria-label="打开官方会话" disabled><svg class="i"><use href="#i-monitor"></use></svg></button>
             <button class="icon-btn" type="button" id="refreshBtn" title="刷新全部数据" aria-label="刷新全部数据"><svg class="i"><use href="#i-spark"></use></svg></button>
             <button class="icon-btn" type="button" id="headHierBtn" title="派活层级（窄屏抽屉）" aria-label="派活层级"><svg class="i"><use href="#i-branch"></use></svg></button>
           </div>
@@ -1231,6 +1276,8 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
           <span class="bind-mode" id="bindMode">绑定解析中…</span>
           <span class="view-tag" id="viewModeTag" title="中栏视图来源：官方会话视图（同源 iframe）/ 自绘对话流兜底">官方视图</span>
           <span class="pin-tag" id="bindPinned" hidden>大管家 · 常驻</span>
+          <span class="cont-tag" id="placeTag" hidden>未分组</span>
+          <button class="muted-btn" type="button" id="pinBtn" hidden title="把大管家会话置顶到侧栏（官方 pin，等同右键置顶）">置顶</button>
           <span class="grow"></span>
           <span class="cont-tag" id="contUptime" title="常驻运行时长来自 api/butler/continuity">常驻 —</span>
           <span class="cont-tag" id="contRebuild" title="最近重建次数来自 api/butler/continuity">重建 —</span>
@@ -1489,18 +1536,37 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
     <section class="page" id="page-settings" data-page="settings" aria-label="设置" hidden>
       <header class="page-head">
         <h2 class="page-title">设置</h2>
-        <span class="page-desc" title="只读信息 · 本页不提供重启 / 接管">只读信息</span>
+        <span class="page-desc" title="网络路线可改；其余只读 · 本页不提供重启 / 接管">网络路线可改 · 其余只读</span>
       </header>
       <div class="page-body">
+        <section class="card route-card" id="routeCard" aria-labelledby="route-h">
+          <div class="card-h">
+            <span id="route-h">网络路线</span>
+            <label class="route-global" for="routeDefault">默认策略
+              <select class="route-select" id="routeDefault" disabled aria-label="全局默认网络路线"></select>
+            </label>
+            <button class="btn" type="button" id="routeRefresh" title="重新读取每台设备的实际路线（只读）">刷新</button>
+          </div>
+          <p class="route-hint" id="routeHint">载入中…</p>
+          <div class="route-table" id="routeTable" role="table" aria-label="每台设备的网络连接路线">
+            <div class="route-row route-th" role="row">
+              <span role="columnheader">设备</span>
+              <span role="columnheader">实际路线</span>
+              <span role="columnheader">路线偏好</span>
+              <span role="columnheader">操作</span>
+              <span role="columnheader">最近失败原因</span>
+            </div>
+          </div>
+        </section>
         <section class="card" aria-labelledby="set-h">
           <div class="card-h"><span id="set-h">版本与路由</span></div>
           <ul class="kv-list">
-            <li><b>插件版本</b><span class="mono" id="setVersion">1.2.0</span></li>
+            <li><b>插件版本</b><span class="mono" id="setVersion">1.3.0</span></li>
             <li><b>页面路由</b><span class="mono">/dsh-html-panel/</span></li>
             <li><b>只读数据路由</b><span class="mono">api/cluster · api/board · api/host · api/tiers · api/alerts · api/butler/sessions · api/butler/dialog · api/butler/continuity · api/butler/context · api/butler/digest</span></li>
             <li><b>驾驶舱（只读）</b><span id="setButler">—</span></li>
             <li><b>专属会话</b><span id="setPinned">—</span></li>
-            <li><b>写动作路由</b><span class="mono">POST api/action（白名单动作 id）· POST api/butler/say（M2 只发专属会话）· POST api/butler/session（创建/重建专属会话）</span></li>
+            <li><b>写动作路由</b><span class="mono">POST api/action（白名单动作 id）· POST api/butler/say（M2 只发专属会话）· POST api/butler/session（创建/重建专属会话）· POST api/butler/route（网络路线偏好，只写 route-prefs.json）</span></li>
             <li><b>写通道</b><span id="setWrite">—</span></li>
           </ul>
         </section>
@@ -2237,6 +2303,9 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
     continuity: { kind: 'loading', data: null, reason: '' },
     context: { kind: 'loading', data: null, reason: '' },
     digest: { kind: 'idle', data: null, reason: '' },
+    /* 1.3.0：网络连接路线（GET api/butler/route；POST 只保存偏好，实际路线异步生效）。
+     * testing 按设备记「测试」轮询结果；saving 期间禁用全局下拉与行内控件。 */
+    route: { kind: 'loading', data: null, reason: '', lastAt: 0, saving: false, testing: {} },
     /* 永续常驻：恢复层运行态（游标 / 滚动位置 / 本次已套用的会话），storage 见 RESTORE_KEYS */
     restore: { cursors: {}, scroll: {}, appliedFor: '' },
     /* 1.2.0：中栏视图模式 —— loading（加载中，仍显示自绘对话流）/ live（官方 iframe 已就绪）
@@ -2483,6 +2552,8 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
     officialApplyMode();
     officialSyncShell();
     if (name === 'butler') maybeMarkSeen();
+    // 1.3.0：进入设置页时按需刷新一次网络路线（不常驻轮询；「测试」按钮自己轮询）。
+    if (name === 'settings') loadRoute();
     updateUnreadBadge();
   }
   function initNav() {
@@ -2901,6 +2972,7 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
     renderChrome();
     markState();
     validateRestoredSession();
+    maybeAutoEnsure();
   }
 
   /**
@@ -3385,7 +3457,7 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
     if (pillHost) pillHost.textContent = host.pill;
 
     const setVersion = $('#setVersion');
-    if (setVersion) setVersion.textContent = '1.2.0';
+    if (setVersion) setVersion.textContent = '1.3.0';
     const setButler = $('#setButler');
     if (setButler) {
       const butler = state.butler;
@@ -3479,6 +3551,397 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
     if (clusterHint) clusterHint.textContent = state.cluster.kind === 'real' ? '数据：api/cluster · 只读' : cluster.detail;
     renderThreeQuestions();
     markState();
+  }
+
+  /* =====================================================================
+   * 1.3.0：网络连接路线（设置页）
+   *
+   * 数据来自 GET api/butler/route（每台设备的实际路线 / 健康 / 探活延迟 / 偏好 / 可选
+   * mode / 最近失败原因）；下拉保存走 POST api/butler/route（唯一写盘点，只写
+   * $DSH_HOME/dsh-html-panel/route-prefs.json），带页面注入 token。
+   *
+   * 诚实口径：
+   *   - POST 只保存**偏好**，承载层按偏好重连是异步的（响应 apply:"async"）→ 保存后
+   *     不假装即时生效，而是提示「异步生效」，并自动跑一次「测试」；
+   *   - 「测试」= 轮询 GET 直到该设备的实际路线等于偏好（或 6 秒超时），成功/超时都
+   *     写回行内（已生效 / 未生效 + 最近一次原因）；
+   *   - 外部链路设备（managed:false，例如 s5 的 adb 转发）只展示、不给切换（下拉与
+   *     测试按钮禁用并写明原因）——不伪造本插件没有的切换能力。
+   * ===================================================================== */
+  /** 「测试」轮询上限 / 间隔：POST 后实际路线是异步生效的，给足 6 秒。 */
+  const ROUTE_TEST_TIMEOUT_MS = 6000;
+  const ROUTE_TEST_INTERVAL_MS = 500;
+  const ROUTE_MODE_TEXT = { auto: '自动', iroh: 'iroh', ssh: 'ssh', frp: 'frp', adb: 'adb' };
+
+  /* __DSHHP_ROUTE_BEGIN__ */
+  /** 路线快照 → 每台设备一行的展示模型（纯函数，无 DOM/全局；tools/check-page.mjs 会抽出来跑）。 */
+  function routeRowsOf(snapshot) {
+    var ROUTE_MODES = ['auto', 'iroh', 'ssh', 'frp', 'adb'];
+    var list = snapshot && typeof snapshot === 'object' && Array.isArray(snapshot.devices) ? snapshot.devices : [];
+    return list.map(function (device) {
+      var source = device && typeof device === 'object' ? device : {};
+      var managed = source.managed === true;
+      var actual = source.actual && typeof source.actual === 'object' ? source.actual : {};
+      var modes = Array.isArray(source.availableModes) ? source.availableModes.filter(function (mode) {
+        return typeof mode === 'string' && ROUTE_MODES.indexOf(mode) !== -1;
+      }) : [];
+      if (modes.length === 0) modes = ['auto'];
+      var preference = typeof source.preference === 'string' && ROUTE_MODES.indexOf(source.preference) !== -1
+        ? source.preference : 'auto';
+      // 外部链路可能存了不可选的偏好：如实回显，不偷偷改写成 auto。
+      if (modes.indexOf(preference) === -1) modes = modes.concat([preference]);
+      var latency = typeof source.latencyMs === 'number' && isFinite(source.latencyMs) && source.latencyMs >= 0
+        ? Math.round(source.latencyMs) : null;
+      var reason = '';
+      var reasonTone = '';
+      if (typeof source.degradedReason === 'string' && source.degradedReason !== '') {
+        reason = source.degradedReason;
+        reasonTone = 'warn';
+      } else if (typeof source.lastError === 'string' && source.lastError !== '') {
+        reason = source.lastError;
+        reasonTone = 'bad';
+      } else if (typeof source.note === 'string' && source.note !== '') {
+        reason = source.note;
+      }
+      var health = typeof source.health === 'string' && source.health !== '' ? source.health : 'unknown';
+      return {
+        name: typeof source.name === 'string' ? source.name : '',
+        managed: managed,
+        manageText: managed ? '托管' : '外部',
+        health: health,
+        actualMode: typeof actual.mode === 'string' && actual.mode !== '' ? actual.mode : '',
+        actualSource: typeof actual.source === 'string' ? actual.source : '',
+        fallback: actual.fallback === true,
+        latencyMs: latency,
+        latencyText: latency === null ? '—' : latency + ' ms',
+        preference: preference,
+        preferenceSource: typeof source.preferenceSource === 'string' ? source.preferenceSource : 'auto',
+        modes: modes,
+        reason: reason,
+        reasonTone: reasonTone
+      };
+    });
+  }
+  /** 全局默认策略的候选：auto + 所有托管设备可选 mode 的并集（再补当前 default）。 */
+  function routeGlobalModes(snapshot) {
+    var ROUTE_MODES = ['auto', 'iroh', 'ssh', 'frp', 'adb'];
+    var modes = ['auto'];
+    var devices = snapshot && typeof snapshot === 'object' && Array.isArray(snapshot.devices) ? snapshot.devices : [];
+    devices.forEach(function (device) {
+      if (!device || device.managed !== true || !Array.isArray(device.availableModes)) return;
+      device.availableModes.forEach(function (mode) {
+        if (typeof mode === 'string' && ROUTE_MODES.indexOf(mode) !== -1 && modes.indexOf(mode) === -1) modes.push(mode);
+      });
+    });
+    var fallbackMode = snapshot && snapshot.prefs && typeof snapshot.prefs.default === 'string' ? snapshot.prefs.default : 'auto';
+    if (ROUTE_MODES.indexOf(fallbackMode) !== -1 && modes.indexOf(fallbackMode) === -1) modes.push(fallbackMode);
+    return modes;
+  }
+  /* __DSHHP_ROUTE_END__ */
+
+  /** 当前快照里的设备原始列表。 */
+  function routeDeviceList() {
+    return state.route.kind === 'real' && state.route.data && Array.isArray(state.route.data.devices)
+      ? state.route.data.devices : [];
+  }
+  /** 按名字取一台设备的展示模型（找不到 null）。 */
+  function routeRowByName(name) {
+    const rows = routeRowsOf({ devices: routeDeviceList() });
+    for (let i = 0; i < rows.length; i += 1) {
+      if (rows[i].name === name) return rows[i];
+    }
+    return null;
+  }
+
+  /** 渲染网络路线卡片：提示行 + 全局默认下拉 + 每设备一行（行数 = 快照 devices 数）。 */
+  function renderRoute() {
+    const hint = $('#routeHint');
+    const table = $('#routeTable');
+    const globalSelect = $('#routeDefault');
+    const refresh = $('#routeRefresh');
+    const real = state.route.kind === 'real' && state.route.data && typeof state.route.data === 'object';
+    const data = real ? state.route.data : null;
+
+    if (hint) {
+      if (real) {
+        const carrier = data.carrier && typeof data.carrier === 'object' ? data.carrier : {};
+        const source = data.prefsSource && typeof data.prefsSource === 'object' ? data.prefsSource : {};
+        const carrierText = carrier.configured
+          ? (carrier.started ? '运行中 · ' : '未启动 · ') + (carrier.transport || '—') +
+            (carrier.fallbackTransport ? ' / 回退 ' + carrier.fallbackTransport : '')
+          : '未启用（config.irohLink.enabled 未开）';
+        const sourceText = source.source === 'file'
+          ? '偏好文件正常'
+          : (source.reason || '偏好文件未就绪（默认 auto）');
+        hint.textContent = '数据：api/butler/route · 载波 ' + carrierText + ' · ' + sourceText +
+          (state.route.reason ? ' · 上次刷新失败：' + shortReason(state.route.reason) : '');
+      } else {
+        hint.textContent = state.route.kind === 'loading'
+          ? '载入中…'
+          : '不可用 · ' + shortReason(state.route.reason || '原因未给出');
+      }
+    }
+    if (refresh) refresh.disabled = state.route.kind === 'loading' || state.route.saving;
+    if (globalSelect) {
+      globalSelect.textContent = '';
+      const modes = routeGlobalModes(data);
+      modes.forEach(function (mode) {
+        const option = document.createElement('option');
+        option.value = mode;
+        option.textContent = mode === 'auto' ? '自动（按配置）' : (ROUTE_MODE_TEXT[mode] || mode);
+        globalSelect.appendChild(option);
+      });
+      const defaultMode = real && data.prefs && typeof data.prefs.default === 'string' ? data.prefs.default : 'auto';
+      globalSelect.value = modes.indexOf(defaultMode) !== -1 ? defaultMode : 'auto';
+      globalSelect.disabled = !real || state.route.saving;
+    }
+    if (!table) return;
+    // 只保留表头（.route-th），数据行每次按快照重建：行数严格等于设备数。
+    Array.prototype.slice.call(table.querySelectorAll('.route-row:not(.route-th)')).forEach(function (row) { row.remove(); });
+    Array.prototype.slice.call(table.querySelectorAll('.route-empty')).forEach(function (node) { node.remove(); });
+    if (!real) {
+      const empty = document.createElement('p');
+      empty.className = 'route-empty';
+      empty.textContent = state.route.kind === 'loading' ? '载入中…' : '读不到设备路线：' + shortReason(state.route.reason || '原因未给出');
+      table.appendChild(empty);
+      return;
+    }
+    const rows = routeRowsOf(data);
+    if (rows.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'route-empty';
+      empty.textContent = '没有可显示的设备：interconnect 与载波配置都是空的';
+      table.appendChild(empty);
+      return;
+    }
+    rows.forEach(function (view) {
+      const testing = state.route.testing[view.name] || null;
+      const row = document.createElement('div');
+      row.className = 'route-row';
+      row.setAttribute('data-device', view.name);
+      row.setAttribute('role', 'row');
+
+      const nameCell = document.createElement('span');
+      nameCell.className = 'route-name';
+      nameCell.setAttribute('role', 'cell');
+      const name = document.createElement('b');
+      name.textContent = view.name || '—';
+      name.title = view.name;
+      nameCell.appendChild(name);
+      const tag = document.createElement('span');
+      tag.className = 'route-tag';
+      tag.textContent = view.manageText;
+      nameCell.appendChild(tag);
+
+      const actual = document.createElement('span');
+      actual.className = 'route-actual' + (view.health === 'up' ? ' up' : (view.health === 'degraded' ? ' degraded' : (view.health === 'down' || view.health === 'unknown' ? ' down' : '')));
+      actual.setAttribute('role', 'cell');
+      actual.textContent = (view.actualMode || '未知') + (view.fallback ? ' · 回退' : '');
+      const rtt = document.createElement('span');
+      rtt.className = 'route-rtt';
+      rtt.textContent = view.latencyMs === null ? '' : view.latencyText;
+      actual.appendChild(rtt);
+      actual.title = (view.actualMode || '未知') + (view.actualSource === 'external' ? '（外部链路）' : '') +
+        ' · 健康 ' + view.health + ' · 延迟 ' + view.latencyText;
+
+      const modeCell = document.createElement('span');
+      modeCell.setAttribute('role', 'cell');
+      const select = document.createElement('select');
+      select.className = 'route-select';
+      select.setAttribute('data-device', view.name);
+      select.setAttribute('aria-label', view.name + ' 的路线偏好');
+      select.disabled = !view.managed || state.route.saving;
+      if (!view.managed) select.title = '外部链路（不由本插件承载）：只观测，不能在这里切换';
+      view.modes.forEach(function (mode) {
+        const option = document.createElement('option');
+        option.value = mode;
+        option.textContent = mode === 'auto' ? '自动' : ((ROUTE_MODE_TEXT[mode] || mode) + (view.managed ? '' : '（外部）'));
+        select.appendChild(option);
+      });
+      select.value = view.preference;
+      modeCell.appendChild(select);
+
+      const opCell = document.createElement('span');
+      opCell.setAttribute('role', 'cell');
+      const testButton = document.createElement('button');
+      testButton.type = 'button';
+      testButton.className = 'btn route-test';
+      testButton.setAttribute('data-device', view.name);
+      testButton.textContent = testing && testing.status === 'testing' ? '测试中' : '测试';
+      testButton.title = view.managed
+        ? '轮询实际路线直到与偏好一致（最多 ' + (ROUTE_TEST_TIMEOUT_MS / 1000) + ' 秒）'
+        : '外部链路没有本插件的隧道可测';
+      testButton.disabled = !view.managed || state.route.saving || (testing && testing.status === 'testing');
+      opCell.appendChild(testButton);
+
+      const reason = document.createElement('span');
+      reason.className = 'route-reason';
+      reason.setAttribute('role', 'cell');
+      let reasonText = view.reason || '—';
+      let reasonTone = view.reasonTone;
+      if (testing) {
+        if (testing.status === 'testing') {
+          reasonText = '检测中…（实际路线异步生效）';
+          reasonTone = '';
+        } else if (testing.status === 'ok') {
+          reasonText = '已生效：' + (testing.actual || '—') +
+            (testing.latencyText && testing.latencyText !== '—' ? ' · ' + testing.latencyText : '');
+          reasonTone = 'ok';
+        } else if (testing.status === 'timeout') {
+          reasonText = '未生效：最近仍是 ' + (testing.actual || '未知') +
+            (testing.reason ? ' · ' + testing.reason : '');
+          reasonTone = 'warn';
+        }
+      }
+      reason.textContent = reasonText;
+      if (reasonTone) reason.setAttribute('data-tone', reasonTone);
+      reason.title = reasonText;
+
+      row.appendChild(nameCell);
+      row.appendChild(actual);
+      row.appendChild(modeCell);
+      row.appendChild(opCell);
+      row.appendChild(reason);
+      table.appendChild(row);
+    });
+  }
+
+  /** 读一次路线快照；失败时保留旧数据（只更新提示行的上次失败原因）。 */
+  async function loadRoute(options) {
+    const quiet = !!(options && options.quiet);
+    try {
+      const data = await fetchJson('api/butler/route', 5000);
+      if (!data || typeof data !== 'object' || !Array.isArray(data.devices)) throw new Error('结构不符');
+      state.route.kind = 'real';
+      state.route.data = data;
+      state.route.reason = '';
+      state.route.lastAt = Date.now();
+    } catch (error) {
+      const reason = shortReason(error);
+      if (state.route.kind === 'real' && state.route.data) {
+        state.route.reason = reason;        // 保留上一次真实数据，不白屏
+      } else {
+        state.route.kind = 'missing';
+        state.route.reason = reason;
+      }
+      if (!quiet) toast('网络路线读取失败：' + reason.slice(0, 60));
+    }
+    renderRoute();
+    markState();
+    return state.route.kind === 'real';
+  }
+
+  /** 保存偏好（POST api/butler/route，带注入 token）。返回是否成功。 */
+  async function saveRoutePrefs(payload, label) {
+    if (INJECTED_WRITE === null || typeof INJECTED_WRITE.token !== 'string' || INJECTED_WRITE.token === '') {
+      toast('页面没有拿到写通道 token（需重启 DSH 后重新加载页面）');
+      return false;
+    }
+    if (state.route.saving) return false;
+    state.route.saving = true;
+    renderRoute();
+    let ok = false;
+    try {
+      const response = await fetch('api/butler/route', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+          'x-butler-write-token': INJECTED_WRITE.token
+        },
+        body: JSON.stringify(payload),
+        signal: timeoutSignal(8000)
+      });
+      let data = null;
+      try { data = await response.json(); } catch (error) { data = null; }
+      if (response.ok && data && data.ok === true) {
+        ok = true;
+        toast(label + '已保存；实际路线异步生效（点「测试」可确认）');
+        await loadRoute({ quiet: true });
+      } else {
+        const reason = data && typeof data.reason === 'string' ? data.reason : ('宿主拒绝（HTTP ' + response.status + '）');
+        toast('保存失败：' + String(reason).slice(0, 80));
+      }
+    } catch (error) {
+      toast('保存失败：' + shortReason(error));
+    } finally {
+      state.route.saving = false;
+      renderRoute();
+    }
+    return ok;
+  }
+
+  /** 「测试」：轮询实际路线直到等于偏好（或超时），结果如实写回行内。 */
+  async function testRouteDevice(name) {
+    if (!name) return;
+    const existing = state.route.testing[name];
+    if (existing && existing.status === 'testing') return;
+    const startRow = routeRowByName(name);
+    if (!startRow) { toast('设备不在当前路线快照里：' + name); return; }
+    if (!startRow.managed) { toast('外部链路（' + name + '）不归本插件承载，无法测试切换'); return; }
+    state.route.testing[name] = { status: 'testing', startedAt: Date.now(), actual: '', latencyText: '', reason: '' };
+    renderRoute();
+    const deadline = Date.now() + ROUTE_TEST_TIMEOUT_MS;
+    let latest = startRow;
+    while (Date.now() < deadline) {
+      await new Promise(function (resolve) { setTimeout(resolve, ROUTE_TEST_INTERVAL_MS); });
+      await loadRoute({ quiet: true });
+      const current = routeRowByName(name);
+      if (!current) break;
+      latest = current;
+      const wanted = current.preference === 'auto' ? '' : current.preference;
+      const matched = wanted === '' ? current.actualMode !== '' : current.actualMode === wanted;
+      if (matched) {
+        state.route.testing[name] = { status: 'ok', actual: current.actualMode, latencyText: current.latencyText, reason: '' };
+        renderRoute();
+        toast(name + ' 已切到 ' + current.actualMode + (current.latencyMs === null ? '' : '（' + current.latencyText + '）'));
+        return;
+      }
+    }
+    state.route.testing[name] = { status: 'timeout', actual: latest.actualMode, latencyText: latest.latencyText, reason: latest.reason };
+    renderRoute();
+    toast(name + ' 未在 ' + Math.round(ROUTE_TEST_TIMEOUT_MS / 1000) + ' 秒内生效：最近仍是 ' + (latest.actualMode || '未知'));
+  }
+
+  /** 设置页「网络路线」的监听：全局默认下拉 + 行内下拉（POST）+ 测试/刷新按钮。 */
+  function initRouteSettings() {
+    const globalSelect = $('#routeDefault');
+    if (globalSelect) {
+      globalSelect.addEventListener('change', function () {
+        // 全局默认影响所有托管设备：只保存并提示异步生效；逐台确认交给行内「测试」
+        // （避免一次改动同时开 N 条轮询把 GET 打满）。
+        saveRoutePrefs({ default: globalSelect.value }, '默认策略 ');
+      });
+    }
+    const table = $('#routeTable');
+    if (table) {
+      table.addEventListener('change', function (event) {
+        const select = event.target && event.target.closest ? event.target.closest('.route-select') : null;
+        if (!select) return;
+        const name = select.getAttribute('data-device') || '';
+        if (name === '') return;
+        const payload = { devices: {} };
+        payload.devices[name] = { mode: select.value };
+        saveRoutePrefs(payload, name + ' 路线 ').then(function (ok) {
+          if (ok) void testRouteDevice(name);   // 保存后自动轮询一次实际路线（异步生效）
+        });
+      });
+      table.addEventListener('click', function (event) {
+        const button = event.target && event.target.closest ? event.target.closest('.route-test') : null;
+        if (!button || button.disabled) return;
+        const name = button.getAttribute('data-device') || '';
+        if (name !== '') void testRouteDevice(name);
+      });
+    }
+    const refresh = $('#routeRefresh');
+    if (refresh) {
+      refresh.addEventListener('click', function () {
+        loadRoute().then(function (ok) {
+          if (ok) toast('网络路线已刷新');
+        });
+      });
+    }
   }
 
   /* =====================================================================
@@ -4026,8 +4489,12 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
       return '*';
     }
   }
-  /** DSH 客户端动作：postMessage 给父窗口（lib/client.js 收），requestId 等回执；超时如实报。 */
-  function callClient(action) {
+  /** DSH 客户端动作：postMessage 给父窗口（lib/client.js 收），requestId 等回执；超时如实报。
+   *  1.3.0：可带 payload（目前只有 sessionId）；真会话桥（打开/置顶）给更长超时，
+   *  但仍必须有兜底：超时/无回执 → 页面回执里写明原因，绝不静默。 */
+  function callClient(action, payload, timeoutMs) {
+    const extra = payload && typeof payload === 'object' ? payload : {};
+    const budget = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : CLIENT_ACTION_TIMEOUT_MS;
     return new Promise(function (resolvePromise) {
       if (window.parent === window) {
         resolvePromise({ ok: false, unsupported: true, code: 'no-host', reason: '当前页面不在 DSH 面板 iframe 里（独立打开），该动作需要 DSH 客户端。' });
@@ -4036,11 +4503,13 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
       const requestId = 'req-' + (++clientActionSeq) + '-' + Date.now();
       const timer = setTimeout(function () {
         pendingClientActions.delete(requestId);
-        resolvePromise({ ok: false, unsupported: true, code: 'client-timeout', reason: 'DSH 客户端 2.5 秒内没响应动作（client.js 改动需重启 DSH 后生效）。' });
-      }, CLIENT_ACTION_TIMEOUT_MS);
+        const seconds = budget % 1000 === 0 ? String(budget / 1000) : (budget / 1000).toFixed(1);
+        resolvePromise({ ok: false, unsupported: true, code: 'client-timeout', reason: 'DSH 客户端 ' + seconds + ' 秒内没响应动作（client.js 改动需重启 DSH 后生效）。' });
+      }, budget);
       pendingClientActions.set(requestId, { resolve: resolvePromise, timer: timer });
       try {
-        window.parent.postMessage({ type: 'panel-action', action: action, requestId: requestId }, parentTargetOrigin());
+        const messageSessionId = typeof extra.sessionId === 'string' ? extra.sessionId : '';
+        window.parent.postMessage({ type: 'panel-action', action: action, requestId: requestId, ...(messageSessionId === '' ? {} : { sessionId: messageSessionId }) }, parentTargetOrigin());
       } catch (error) {
         clearTimeout(timer);
         pendingClientActions.delete(requestId);
@@ -4251,6 +4720,110 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
     note.hidden = false;
     note.className = 'bind-note' + (bad ? ' bad' : '');
     note.textContent = String(text || '');
+  }
+
+  /* =====================================================================
+   * 1.3.0：真会话一键直达 / 置顶 / 首次 ensure
+   *
+   * 页面 iframe 拿不到 DSH client 服务，所以这里只发「动作 id + sessionId」，
+   * 由 lib/client.js 在主框架里调官方 uiWorkspace.openSession / pinSession
+   * （与侧栏点会话/右键置顶是同一个官方入口）。两条路都有超时兜底：
+   * 超时/失败写绑定条 + toast，绝不静默，也不影响面板其它功能。
+   * ===================================================================== */
+  const OPEN_SESSION_TIMEOUT_MS = 8000;
+  const PIN_SESSION_TIMEOUT_MS = 8000;
+  /** 决策④：首次自动 ensure 只尝试一次（失败后不再自动重试，留给用户手动重建）。 */
+  let autoEnsureAttempted = false;
+  let pinBusy = false;
+
+  /** 当前绑定里可操作的真实会话 id；不可用时返回空串。 */
+  function bindableSessionId() {
+    const binding = bindingOf();
+    return binding && binding.available === true && typeof binding.sessionId === 'string' ? binding.sessionId : '';
+  }
+
+  /** 工具条「打开官方会话」：切 shell 主区到该会话；失败给可读原因。 */
+  async function openButlerSession() {
+    const sessionId = bindableSessionId();
+    if (sessionId === '') {
+      setBindNote('还没有可打开的专属会话：先创建/重建专属会话', true);
+      toast('没有可打开的专属会话');
+      return;
+    }
+    const button = $('#openOfficialBtn');
+    if (button) button.disabled = true;
+    let result;
+    try {
+      result = await callClient('open-session', { sessionId: sessionId }, OPEN_SESSION_TIMEOUT_MS);
+    } catch (error) {
+      result = { ok: false, reason: '动作异常：' + shortReason(error) };
+    } finally {
+      if (button) button.disabled = false;
+      renderDialogHeader();
+    }
+    if (result && result.ok === true) {
+      const binding = bindingOf();
+      setBindNote('已切到官方会话：' + String((binding && binding.title) || sessionId), false);
+      toast('已打开官方会话');
+    } else {
+      const reason = String((result && result.reason) || '原因未给出').slice(0, 120);
+      setBindNote((result && result.unsupported === true ? '官方会话入口未加载：' : '打开官方会话失败：') + reason, true);
+      toast('打开官方会话失败：' + reason.slice(0, 60));
+    }
+  }
+
+  /** 绑定条「置顶」：官方 pin（等同侧栏右键置顶）；失败只提示，不影响其它功能。 */
+  async function pinButlerSession() {
+    const sessionId = bindableSessionId();
+    if (sessionId === '' || pinBusy) return;
+    pinBusy = true;
+    renderDialogHeader();
+    let result;
+    try {
+      result = await callClient('pin-session', { sessionId: sessionId }, PIN_SESSION_TIMEOUT_MS);
+    } catch (error) {
+      result = { ok: false, reason: '动作异常：' + shortReason(error) };
+    } finally {
+      pinBusy = false;
+    }
+    if (result && result.ok === true) {
+      setBindNote('已置顶（官方 pin）：该会话排在侧栏所属组最前', false);
+      toast('已置顶到侧栏');
+      loadButler();
+    } else {
+      const reason = String((result && result.reason) || '原因未给出').slice(0, 120);
+      setBindNote((result && result.unsupported === true ? '置顶入口未加载：' : '置顶失败：') + reason, true);
+      toast('置顶失败：' + reason.slice(0, 60));
+      renderDialogHeader();
+    }
+  }
+
+  /**
+   * 决策④：只在「配置固定 + sessionId 为空（从未创建过）」时自动 ensure 一次。
+   * 会话丢失/归档（id 非空但不可见）绝不自动重建——仍交给用户点「重建专属会话」。
+   */
+  function maybeAutoEnsure() {
+    if (autoEnsureAttempted) return;
+    if (state.butler.kind !== 'real' || !state.butler.data) return;
+    const binding = bindingOf();
+    if (!binding || binding.resolvedBy !== 'config' || binding.available !== false) return;
+    if (typeof binding.sessionId === 'string' && binding.sessionId !== '') return;
+    if (!binding.agentPreset) {
+      autoEnsureAttempted = true;
+      setBindNote('配置缺少 butler.agentPreset：拒绝自动创建（需先在 cordis.patch.yml 配好领导预设）', true);
+      return;
+    }
+    if (INJECTED_WRITE === null || typeof INJECTED_WRITE.token !== 'string' || INJECTED_WRITE.token === '') return;
+    autoEnsureAttempted = true;
+    void rebuildButlerSession();
+  }
+
+  /** 真会话桥的按钮绑定（只做一次；单个按钮失败不掐断另一个）。 */
+  function initButlerSessionActions() {
+    const open = $('#openOfficialBtn');
+    if (open) open.addEventListener('click', function () { void openButlerSession(); });
+    const pin = $('#pinBtn');
+    if (pin) pin.addEventListener('click', function () { void pinButlerSession(); });
   }
 
 ﻿  /* =====================================================================
@@ -5880,6 +6453,41 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
     }
     // 0.9.0：实时/轮询/离线徽标跟随当前 dialog + stream 状态（页面隐藏时由 streamBadge 统一处理可见性）。
     streamBadge((state.dialog.stream && state.dialog.stream.kind) || 'off');
+    // 1.3.0：真会话桥——工具条「打开官方会话」+ 绑定条「置顶」/放置状态。
+    // binding.pinned 来自 Host 只读 Workspace 快照（placementAvailable=false 时显示未知，
+    // 不猜）；按钮只在配置固定且会话存在时可用，失败只影响本行提示。
+    const openBtn = $('#openOfficialBtn');
+    const canOpen = !!(binding && binding.available === true && typeof binding.sessionId === 'string' && binding.sessionId !== '');
+    if (openBtn) {
+      openBtn.disabled = !canOpen;
+      openBtn.title = canOpen
+        ? '打开官方会话：切到「' + String(binding.title || binding.sessionId).slice(0, 40) + '」的官方原生对话界面（与侧栏点会话同一入口）'
+        : '没有可打开的专属会话：先创建/重建专属会话，或等绑定载入';
+    }
+    const placeTag = $('#placeTag');
+    const pinBtn = $('#pinBtn');
+    const configBound = !!(binding && binding.resolvedBy === 'config' && binding.available === true);
+    if (placeTag) {
+      if (!configBound) {
+        placeTag.hidden = true;
+      } else {
+        placeTag.hidden = false;
+        if (typeof binding.pinned === 'boolean') {
+          const where = binding.inWorkspace === true
+            ? (typeof binding.workspaceTitle === 'string' && binding.workspaceTitle !== '' ? binding.workspaceTitle : '工作区')
+            : '未分组';
+          placeTag.textContent = where + (binding.pinned ? ' · 已置顶' : ' · 未置顶');
+          placeTag.title = '放置状态来自宿主 Workspace 只读快照；置顶 = 官方 pin（与侧栏右键「置顶会话」同一机制，不移动工作区分组）';
+        } else {
+          placeTag.textContent = '置顶状态未知';
+          placeTag.title = '宿主没有提供 pinnedSessionIds（Workspace 服务未就绪/未挂载）：不猜测，面板其它功能照常';
+        }
+      }
+    }
+    if (pinBtn) {
+      pinBtn.hidden = !(configBound && binding.pinned === false && binding.placementAvailable === true);
+      pinBtn.disabled = pinBusy;
+    }
   }
 
   function fmtClock(value) {
@@ -7878,6 +8486,7 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
     loadDialog();
     loadContinuity();
     loadContext();
+    loadRoute();
   }
   function setDatasetFlag(kind, value) {
     try { document.body.dataset[kind] = value; } catch (error) { /* 旧内核无 dataset 也不影响功能 */ }
@@ -7894,6 +8503,7 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
     setDatasetFlag('statusbar', state.statusBar.expanded ? 'expanded' : 'collapsed');
     setDatasetFlag('page', state.page);
     setDatasetFlag('official', state.official && state.official.mode ? state.official.mode : 'loading');
+    setDatasetFlag('route', state.route.kind);
   }
 
   /* 0.9.1：逐项隔离初始化——任何一步抛错只记红条，不掐断后面的监听器/数据加载。 */
@@ -7914,8 +8524,10 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
   safeStep('initBoardTabs', initBoardTabs);
   safeStep('initDialogueTabs', initDialogueTabs);
   safeStep('initButlerDialog', initButlerDialog);
+  safeStep('initButlerSessionActions', initButlerSessionActions);
   safeStep('initOfficialView', initOfficialView);
   safeStep('initTodos', initTodos);
+  safeStep('initRouteSettings', initRouteSettings);
   safeStep('initTierInteractions', initTierInteractions);
   safeStep('initDrawer', initDrawer);
   safeStep('initDialogPointerGuard', initDialogPointerGuard);
@@ -7932,6 +8544,7 @@ button{font-family:inherit;color:inherit;background:transparent;border:0;padding
   safeStep('renderDialog', renderDialog);
   safeStep('renderMemory', renderMemory);
   safeStep('renderChrome', renderChrome);
+  safeStep('renderRoute', renderRoute);
   safeStep('renderBoardModule', renderBoardModule);
   safeStep('renderThreeQuestions', renderThreeQuestions);
   safeStep('renderHostModule', renderHostModule);
