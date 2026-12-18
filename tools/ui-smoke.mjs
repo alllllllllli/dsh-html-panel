@@ -35,7 +35,8 @@ function fixtures() {
     cluster:{interconnect:true,self:{instanceId:'demo', name:'演示设备'}, peers:[{instanceId:'worker',name:'演示节点',online:true}]},
     host:{disks:[],memory:{total:16*2**30,free:10*2**30}},
     board:{configured:true,source:{origin:'demo'},events:[],tasks:['核对工作区的页面布局','整理更新记录','检查手机端导航'].map((title,i)=>({
-      id:'demo-'+i,title,state:['leased','done','open'][i],owner:'demo',node:'worker',evidenceCount:i,updatedAt:now-i*120000
+      id:'demo-'+i,title,state:['review','done','open'][i],owner:'demo',node:'worker',evidenceCount:i,updatedAt:now-i*120000,
+      ...(i===0?{butlerRun:{runId:'r-123',deviceId:'worker',workspaceId:'docs',harness:'codex',status:'review'}}:{})
     }))},
     tiers:{root,nodes},
     alerts:{generatedAt:stamp,alerts:[],counts:{high:0,medium:0,low:0}},
@@ -171,6 +172,13 @@ async function check(width,height,colorScheme) {
     assert.ok(requests.get('butler/frp')>before)
     for (const name of ['cluster','memory','tasks','settings','butler']) {
       await navigate(name)
+      if (name === 'tasks') {
+        const firstTask = q('#taskList .item').first()
+        await firstTask.waitFor()
+        assert.match(await firstTask.textContent(), /待验收/)
+        assert.match(await firstTask.textContent(), /r-123/)
+        assert.doesNotMatch(await firstTask.textContent(), /可接手/)
+      }
       if (destination) await q('.toast.show').waitFor({state:'hidden'})
       await shot(name)
     }

@@ -4149,6 +4149,15 @@ function initBoardTabs() {
   });
 }
 function taskStateInfo(task) {
+  const states = {
+    queued:['排队中','awaiting'], claimed:['已领取','leased'], running:['执行中','leased'],
+    canceling:['取消中','awaiting'], review:['待验收','awaiting'], done:['已完成','done'],
+    canceled:['已取消','unknown'], failed:['执行失败','stale'], lost:['已失联','stale']
+  };
+  if (task?.butlerRun && Object.prototype.hasOwnProperty.call(states, task.butlerRun.status)) {
+    const [text, cls] = states[task.butlerRun.status];
+    return { text, cls };
+  }
   const key = String((task && task.state) || 'unknown');
   const known = TASK_STATES[key];
   if (known) return known;
@@ -4210,7 +4219,8 @@ function taskItem(task, index, source) {
   const info = taskStateInfo(task);
   const official = source === 'official' || task.source === 'official';
   const detailId = 'task-detail-' + (official ? 'official' : 'mesh') + '-' + index;
-  const owner = task.ownerName || task.owner || '—';
+  const run = !official && task.butlerRun;
+  const owner = run ? run.harness + ' / ' + run.workspaceId : task.ownerName || task.owner || '—';
   const node = task.node || (official ? task.sessionTitle : '') || '—';
   const evidence = Number.isFinite(task.evidenceCount) ? task.evidenceCount + ' 条证据' : '证据 —';
   const acceptance = Array.isArray(task.acceptance) && task.acceptance.length
@@ -4229,7 +4239,11 @@ function taskItem(task, index, source) {
     : (task.ready === true ? '是（依赖都已完成，可接手）' : '否（等依赖完成后才能接手）');
   const sourceTag = '<span class="src-tag ' + (official ? 'official' : '') + '">' + (official ? '官方' : 'mesh') + '</span>';
   const officialRows =
-    '<div class="row"><b>官方视图</b><span>' + esc(teamStatusText(task)) + ' · 就绪：' + esc(readyText) + '</span></div>' +
+    (run
+      ? '<div class="row"><b>大管家</b><span>' + esc(info.text) + ' · ' + esc(run.deviceId) + ' / ' + esc(run.workspaceId) + ' / ' + esc(run.harness) + '</span></div>' +
+        '<div class="row"><b>执行编号</b><span>' + esc(run.runId) + '</span></div>' +
+        (run.status === 'review' ? '<div class="row"><b>验收</b><span>请在大管家 Web 工作台核对报告并验收。</span></div>' : '')
+      : '<div class="row"><b>官方视图</b><span>' + esc(teamStatusText(task)) + ' · 就绪：' + esc(readyText) + '</span></div>') +
     '<div class="row"><b>阻塞依赖</b><span>' + esc(blockedByText(task)) + '</span></div>' +
     '<div class="row"><b>写域</b><span>' + esc(writeScopesText(task)) + '</span></div>' +
     '<div class="row"><b>写域告警</b><span>' + (warnings.length ? warnings.map(function (line) { return esc(line); }).join('；') : '无') + '</span></div>' +

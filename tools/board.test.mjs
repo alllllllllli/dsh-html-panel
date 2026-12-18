@@ -25,6 +25,19 @@ import { test } from 'node:test'
 import { BOARD_FILE, HOST_FILE, ROUTE_PREFIX, apply, inject } from '../lib/index.js'
 import { BOARD_CACHE_MS, createBoardReader, readBoardConfig } from '../lib/board.js'
 import { mapBoardTask } from '../lib/boardmap.js'
+import { projectMeshTasks } from '../lib/taskview.js'
+
+test('大管家执行状态不会误报可接手，面板只取展示字段', () => {
+  for (const status of ['queued','running','review','lost','failed','done','canceled']) {
+    const run = {runId:'r-demo', deviceId:'laptop', workspaceId:'project', harness:'codex', status}
+    const row = mapBoardTask({task_id:'t-1',lifecycle:'open',butlerRun:{...run,ignored:'unrelated'}},Date.now(),0)
+    const [view] = projectMeshTasks([row])
+    assert.equal(view.ready, false)
+    assert.equal(view.status === 'completed', status === 'done')
+    assert.deepEqual(row.butlerRun,run)
+    assert.equal(row.node,'laptop')
+  }
+})
 import { buildHostInfo } from '../lib/host.js'
 
 const FIXED_NOW = 1_795_000_000_000
