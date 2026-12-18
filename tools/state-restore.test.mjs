@@ -4,7 +4,7 @@
  *
  * 用法: node --test tools/state-restore.test.mjs
  *
- * 被测代码在 public/index.html 的
+ * 被测代码在 public/index.js 的
  *   /* __DSHHP_STATE_BEGIN__ *\/ ... /* __DSHHP_STATE_END__ *\/
  * 之间（不碰 DOM / 网络），这里把它抽出来在 node:vm 里跑，断言：
  *   - storage 键统一 dshhp: 前缀与固定结构；
@@ -12,7 +12,8 @@
  *   - 会话恢复：清单可用时校验、不可用时 pending、失效时回退自动绑定；
  *   - 未读计数与 N+ 截断口径（游标未知不显示假值）；
  *   - continuity / context / digest 三条新路由的展示与降级文案。
- * 另外断言页面两段内联脚本都能被解析（改大文件时防手滑语法错）。
+ * 另外断言页面壳的两段内联脚本（错误诊断 + 写通道注入配置）与外置主脚本
+ * public/index.js 都能被解析（拆文件后防手滑语法错漏过 check-page）。
  */
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -20,27 +21,32 @@ import vm from 'node:vm'
 import test from 'node:test'
 
 const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8')
+const pageJs = await readFile(new URL('../public/index.js', import.meta.url), 'utf8')
 const BEGIN = '/* __DSHHP_STATE_BEGIN__ */'
 const END = '/* __DSHHP_STATE_END__ */'
-const beginAt = html.indexOf(BEGIN)
-const endAt = html.indexOf(END)
+const beginAt = pageJs.indexOf(BEGIN)
+const endAt = pageJs.indexOf(END)
 assert.ok(beginAt >= 0, '恢复层纯函数块有 BEGIN 标记')
 assert.ok(endAt > beginAt, '恢复层纯函数块有 END 标记')
 
-/** 页面内联脚本逐个解析（只解析不执行），防止改大文件时语法错漏过 check-page。 */
+/** 页面内联脚本 + 外置主脚本逐个解析（只解析不执行），防止改大文件时语法错漏过 check-page。 */
 function assertPageScriptsParse() {
   const blocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
-  assert.equal(blocks.length, 2, '页面两段内联脚本')
-  blocks.forEach((block, index) => {
+  const inline = blocks.filter(block => !/\bsrc\s*=/.test(block[1]))
+  const external = blocks.filter(block => /\bsrc\s*=\s*["']index\.js["']/.test(block[1]))
+  assert.equal(inline.length, 2, '页面两段内联脚本（诊断 + 注入配置）')
+  assert.equal(external.length, 1, '主脚本经同源 index.js 引入')
+  inline.forEach((block, index) => {
     assert.doesNotThrow(() => new Function(block[2]), '内联脚本 #' + index + ' 可解析')
   })
+  assert.doesNotThrow(() => new Function(pageJs), '外置主脚本 public/index.js 可解析')
 }
 
 /** 把纯函数块放进一个干净上下文执行，取它挂到 window 上的入口。 */
 function loadRestoreApi() {
   const sandbox = { window: {} }
   vm.createContext(sandbox)
-  vm.runInContext(html.slice(beginAt, endAt), sandbox, { filename: 'public/index.html#state-restore' })
+  vm.runInContext(pageJs.slice(beginAt, endAt), sandbox, { filename: 'public/index.js#state-restore' })
   const api = sandbox.window.__dshhpState
   assert.ok(api && typeof api === 'object', 'window.__dshhpState 已挂载')
   return api
@@ -48,7 +54,7 @@ function loadRestoreApi() {
 
 const api = loadRestoreApi()
 
-test('页面两段内联脚本可解析', () => {
+test('页面两段内联脚本与外置主脚本可解析', () => {
   assertPageScriptsParse()
 })
 

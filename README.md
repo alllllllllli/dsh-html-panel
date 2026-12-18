@@ -1,7 +1,35 @@
-# dsh-html-panel · 大管家（Butler Console）
+# dsh-html-panel · 大管家（DSH Workspace）
+
+大管家将会话、任务、集群、记忆和设置放在同一工作区。使用方式：
+
+- 左侧导航可以折叠。按 **Ctrl+K / ⌘K** 搜索页面、网络设置、会话轨迹或刷新数据，方向键选择，Enter 打开，Esc 关闭。
+- 支持跟随系统、浅色和深色外观。手机使用底部导航，会话页的「详情」展开绑定和常驻状态；「派活层级」打开抽屉。
+- 原有对话、任务、告警、只读/写入权限和专属会话二次确认仍生效。官方视图不可用时改用本地渲染，不伪造对话；任务和集群的示例数据有明确标识。
+
+### 开发与验证
+
+`public/index.html` 是页面壳。修改 `ui/js/`、`ui/css/` 下的功能源文件，增减文件时同步修改 `ui/manifest.json` 中的加载顺序。
+脚本按顺序共享一个闭包；构建器逐个检查语法，再检查组合结果。运行时仍只加载同源的 `public/index.js` 和 `public/index.css`。
+不要直接编辑这两个生成文件。将重新生成的文件与源码一起提交，安装插件时无需另装构建工具。
+
+```sh
+npm run build:ui
+npm run check:ui
+npm test
+npm run test:browser
+node tools/sync-mesh-link.mjs ../dsh-team-mesh --check
+```
+
+HTTPS 回环测试使用临时生成的本机证书。Windows 使用 .NET，其他平台需要带 req -addext 的 OpenSSL。
+浏览器测试单独运行，需有 Playwright 和 Chromium。可通过 `PLAYWRIGHT_PATH` 指向已有的 Playwright 目录，
+`BROWSER_PATH` 指向本机 Chromium 或 Edge，设置 `SCREENSHOTS` 输出截图。所有请求均在隔离环境拦截，演示数据不写入真实服务。
+打包前 `prepack` 会核对生成文件。后端统一入口在 `lib/index.js`，写入请求解析和网络设置分别由
+`lib/http-write.js`、`lib/link-settings.js` 维护。底层承载以 mesh 为准，见下文维护约定。
+
+## 历史版本与功能说明
 
 **0.8.1（M2 写通道 + 领导预设补全）** — DSH 侧栏入口（「大管家 / Butler Console」）。点开后主区域用 iframe 加载本插件
-`public/` 目录里的单文件控制台页面；页面是磁盘上的普通文件，改页面刷新即生效，改 `lib/` 需重启 DSH。
+`public/` 目录里的控制台页面（`index.html` 壳 + 同源静态资源 `index.css` / `index.js`）；页面文件都在磁盘上，改完刷新即生效，改 `lib/` 需重启 DSH。
 
 0.8.0 做三件事（2026-11-21 主人逐条批准）：
 
@@ -29,7 +57,7 @@
 
 视觉 token 取自本机 DSH 安装包 `app.asar` 的深色主题（`design-platform.css` / `base.css` /
 `ConversationRoot.module.css` / `InputBar.module.css` 等），当前项高亮用 DSH 侧栏真实灰底
-`rgb(67,69,74)`，不用绿色。页面零外链、单文件（内联 CSS/JS）、无构建、无新依赖。
+`rgb(67,69,74)`，不用绿色。页面零外链（只引用同源相对路径的 `index.css` / `index.js`），运行时无构建步骤、无新依赖。
 
 > **2026-11-27 已重启并实测（0.8.0 首跑）**：Host 侧新路由（`api/butler/say`、`api/butler/session`、
 > 页面 token 注入）全部生效；`butler-lead` 已进 registry；专属会话创建并写回配置；**一条**真实消息已发并收到 `OK`；
@@ -51,6 +79,59 @@
 > `ctx.on('agent/assistant-stream',{global:true})` → 50ms 合批 → `text/event-stream`），durable 2 秒轮询
 > 仍是唯一事实源，SSE 断开/404/帧不连续自动退回轮询并每 30s 重连，绑定栏有「实时/轮询/离线」徽标。
 > 版本 0.9.0；测试 210/210、check-page 225/225、CDP 213/213。
+
+---
+
+## 工程加固（未发布）：页面拆分 + 静态自检同步
+
+- **拆掉单文件**：原 464 KB 的 `public/index.html` 拆为三份同源静态文件：
+  - `public/index.html`（约 39 KB）：壳 + 两段内联脚本（`<head>` 错误诊断 + `window.__DSH_PANEL_WRITE__` 写通道占位）；
+  - `public/index.css`（约 75 KB）：全部样式；
+  - `public/index.js`（约 351 KB）：主程序，`<script src="index.js">` 引入，读 `window.__DSH_PANEL_WRITE__`。
+  `servePublic` 对 `public/` 下任意文件按扩展名设 MIME（`.css` / `.js` 已在表里）并 `no-store`；**只有 `index.html` 做 token 注入**。
+- **安全口径不变**：磁盘上的 `index.html` 仍保持 `/*__DSH_PANEL_WRITE__*/null`、无 token；仍零外链，只允许同源相对 `index.css` / `index.js`，
+  禁止 http(s)、协议相对地址、外链 `<link>` / `<script>` / 图片、`@import`、XHR/WebSocket。
+- **工具同步**：`check-page`（317/317，含新增的“仅同源相对资源 / 资源文件存在且无 BOM / HTML 不再内联主样式与主脚本”检查）、
+  `func-audit`（17/17）、`state-restore.test.mjs` 及全部 `cdp-*.mjs` fixture 服务器（补 `index.css` / `index.js` 路由，MIME 正确）、
+  `live-check.mjs`（额外比对 `index.css` / `index.js` 的 sha256）均已适配拆页。
+- **验证**：`node tools/check-page.mjs` **PASS 323/323**（含 1.4.0 frp 设置页检查）、`node tools/func-audit.mjs` **17/17**、页面相关单测（state-restore / butler / cluster / board / tiers / trail 等）全过。
+  说明：`iroh-link.integration.test.mjs` 中依赖真实 dumbpipe 的 iroh 子测在本机网络下探活失败（与拆页无关）；frp tcp 回环与 frp HTTP 反代回环两个子测通过。
+
+---
+
+## frp（SakuraFrp）承载补齐（1.4.0 · 工作区）
+
+**维护约定：底层只在 dsh-team-mesh 0.8.1 修改，panel 使用单向同步副本**，安装时不需要另装 mesh。
+在 panel 仓库运行 `node tools/sync-mesh-link.mjs <mesh工作树>` 检查差异，确认后加 `--write` 从 mesh 更新，
+再运行检查和 `node --test tools/iroh-link.test.mjs tools/frp-targets.test.mjs tools/route-prefs.test.mjs`。
+同步范围为承载 JS、路线与 FRP 数据层、frpc 脚本和自检；`lib/iroh-link/host-adapter.js`、dumbpipe、旧 iroh 启动脚本、
+页面和 HTTP 接口仍属于 panel。仅 panel 启动承载服务，避免两个插件争抢同一个端口。
+
+> 详细用法、配置字段、对端脚本与真实隧道自检步骤见 [`docs/iroh-link.md`](docs/iroh-link.md)。
+> **实测边界**：历史隧道测试只连接临时服务，不能证明真实 DSH 的鉴权或跨机端到端可用。
+
+- **设置页填 frp 公网目标**：设置页新增「frp 公网目标（SakuraFrp）」卡片，每台已配置 peer 一行
+  （公网地址 / 端口 / 模式 / 保存 / 清除），读 `GET api/butler/frp`、写 `POST api/butler/frp`
+  （带页面注入 `x-butler-write-token`）；覆盖原子写入 `$DSH_HOME/dsh-html-panel/frp-targets.json`，
+  **不用手改 `cordis.patch.yml`**，覆盖优先于 `peer.frp`（按字段合并，配置里的 `caFile` 不因设置页
+  覆盖丢失），清除即回落配置。保存响应 `apply:"async"`，承载层按 touched 设备异步重连，页面不假装即时生效。
+- **`mode` 三种前端转发**：`peer.frp.mode` 支持 `tcp`（默认，原始字节流转发）/ `http`（LocalFront
+  内嵌 HTTP 反代，普通请求与 Upgrade 都把 Host 改写成公网目标）/ `https`（同 http 但到入口走 TLS，
+  SNI = remoteHost，证书默认严格校验；可选 `peer.frp.caFile` 指向 PEM，在**不关闭校验**的前提下
+  额外信任 SakuraFrp 自动 HTTPS 的自签证书）；上游不可达返回 502 可读响应（含错误 code）。
+- **对端 frpc 守护**：`lib/iroh-link/frpc-host.ps1`（ASCII-only，仿 `iroh-host.ps1`）：探 DSH
+  webserver 101 端口 → 改写 SakuraFrp frpc 模板（INI / TOML）的 `[dsh]` / `[[proxies]]` 本地端口 →
+  守护/重启 `frpc.exe` → 写 `state.json`；支持 `-ConfigOnly` / `-LocalPort` / `-Once`；配套
+  `run-frpc.cmd` 计划任务包装。
+- **自检脚本**：`node tools/frp-selfcheck.mjs --host <公网域名/IP> --port <端口> --mode tcp|http|https`
+  用与面板相同的 LocalFront + `/interconnect/link` 探活对真实目标给出 `UP/DEGRADED/DOWN`
+  （退出码 0/2/3，不打印 token）；`--ca <pem>`（仅 https，严格校验证书）、`--connect-ip <ip>`
+  （只改连接地址，SNI/Host 不变，绕过本机 Clash fake-ip）、`--demo` 跑本地回环自测。
+- **单测/集成**：`tools/iroh-link.test.mjs` **35/35**（含 mode 归一化、http Host 改写/Upgrade/502、
+  https 自签证书 TLS 往返、**严格校验 + caFile 信任自签证书 + lookup 固定地址**、FrpTransport caFile 校验）、
+  `tools/frp-targets.test.mjs` **19/19**（读写/校验/快照/HTTP 信封/热应用/自检判定/caFile 覆盖合并）、
+  `tools/check-page.mjs` 323/323、`tools/iroh-link.integration.test.mjs` 的 frp TCP 与 HTTP 反代回环
+  子测通过；真实 SakuraFrp 按 `docs/iroh-link.md` §7 自检。
 
 ---
 
@@ -82,7 +163,7 @@
   `selectModel` 固定一次，模型固定失败不影响会话创建/预设结论，如实回报 `modelApplied:false`。
 - **桌面渲染路径与 1.2.0 一致**：桌面壳仍走自绘 Markdown 会话视图（官方 iframe 在 Electron `dsh-app:` 下无法
   引导），网页版保留官方同源 iframe；本批**不改**渲染路径。
-- **需重启生效**：本版含 `lib/`（宿主）改动，**更新后必须重启 DSH**；`public/index.html` 刷新即生效。
+- **需重启生效**：本版含 `lib/`（宿主）改动，**更新后必须重启 DSH**；`public/index.html` / `index.css` / `index.js` 刷新即生效。
 - 工具与测试：`node --test tools/*.test.mjs` **316/316**、`check-page` **PASS 308/308**、`func-audit` **17/17**；
   新增 `tools/cdp-route.mjs` 真机 e2e（设置页网络路线：3 档宽度无溢出 + 真实 POST + 异步生效），
   证据在 `tools/shots/cdp-route-report.json` 与 `tools/shots/shot-route-0[1-3]-settings-*.png`。
@@ -481,16 +562,16 @@
     ],
     "cached": false, "ageMs": 0
   },
-  "root": { "id": "pc-ky614", "label": "大管家", "device": "pc-ky614",
+  "root": { "id": "desktop", "label": "大管家", "device": "desktop",
             "tier": 0, "status": "run", "startedAt": "2026-11-21T08:00:00.000Z" },
   "nodes": [
-    { "id": "session-…", "parentId": "pc-ky614", "tier": 1, "kind": "session",
-      "device": "pc-ky614", "title": "主控会话", "status": "run", "startedAt": "…",
+    { "id": "session-…", "parentId": "desktop", "tier": 1, "kind": "session",
+      "device": "desktop", "title": "主控会话", "status": "run", "startedAt": "…",
       "childSessionId": "session-…", "parentSessionId": null, "mode": null },
-    { "id": "server:session-…", "parentId": "pc-ky614", "tier": 1, "kind": "session",
+    { "id": "server:session-…", "parentId": "desktop", "tier": 1, "kind": "session",
       "device": "server", "title": "查看本机SSH公钥", "status": "idle", "startedAt": null },
     { "id": "session-…", "parentId": "session-…", "tier": 2, "kind": "subagent",
-      "device": "pc-ky614", "title": "层级交互", "status": "idle", "startedAt": "…",
+      "device": "desktop", "title": "层级交互", "status": "idle", "startedAt": "…",
       "childSessionId": "session-…", "parentSessionId": "session-…", "mode": "continuable" }
   ],
   "degraded": { "reason": "远端设备的子代理层级不可见（interconnect 只列顶层活会话）" } // 可选
@@ -501,7 +582,7 @@
 
 - **tier**：`1` = 会话（本机 + 其它设备平级），`2` = 子代理，`3+` = 子代理再开的代理；逐级递推并封顶
   `MAX_TIER = 8`。T1 的 `parentId` 是 `root.id`，其余指向父节点 `id`。
-- **kind**：`session` | `subagent`；**device**：只作节点标签（`pc-ky614` / `server` / `mcloud` / `s5`），不参与分组。
+- **kind**：`session` | `subagent`；**device**：只作节点标签（`desktop` / `server` / `mcloud` / `s5`），不参与分组。
 - **status**：`run` / `idle` / `queue` / `blocked` / `done`（未知状态落 `idle`，不冒充运行中）。
 - **startedAt**：ISO 字符串或 `null`（远端列表不提供创建时间，不编）。
 - **官方 subagent 地址契约（0.5.0，仅本机节点）**：`childSessionId` = 节点自身的会话 id；
@@ -561,13 +642,13 @@
 ```jsonc
 {
   "generatedAt": "2026-11-21T14:18:00.000Z",
-  "root": { "id": "pc-ky614", "label": "大管家", "device": "pc-ky614", "tier": 0, "status": "run", "statusText": "运行中", "readonly": false },
+  "root": { "id": "desktop", "label": "大管家", "device": "desktop", "tier": 0, "status": "run", "statusText": "运行中", "readonly": false },
   "source": { "sessions": "sessionController.list", "states": "sessionController.state", "lineage": "api/tiers(shared 4s cache)", "remote": "interconnect.list", "cached": false, "ageMs": 0 },
   "counts": { "0": 1, "1": 4, "2": 6, "3": 2 },
   "total": 12,
   "binding": { "sessionId": "…", "title": "…", "targetMode": "recent-root", "resolvedBy": "recent-root", "available": true },
   "nodes": [{
-    "id": "…", "parentId": "pc-ky614", "tier": 1, "kind": "session", "device": "pc-ky614",
+    "id": "…", "parentId": "desktop", "tier": 1, "kind": "session", "device": "desktop",
     "title": "…", "status": "run", "statusText": "运行中",
     "active": true, "running": true, "queue": 2, "pendingInput": [],
     "stateKnown": true, "updatedAt": "ISO|null", "startedAt": "ISO|null",
@@ -1027,7 +1108,9 @@ lib/taskview.js   0.5.0：官方任务视图纯函数移植 + mesh→TeamTaskVie
 lib/host.js       api/host：本机 os/statfs
 lib/actions.js    api/action：白名单动作（报告 / 记忆探测 / 打开目录）
 lib/client.js     浏览器半：侧栏行（label=大管家）+ iframe 面板 + 动作消息桥
-public/index.html 单文件页面（内联 CSS/JS，零外链；0.8.0 含细状态条/专属会话/写通道/二次确认）
+public/index.html 页面壳（内联错误诊断 + 写通道注入配置脚本，零外链）
+public/index.css  页面样式（同源静态资源）
+public/index.js   页面主程序（同源静态资源，读 window.__DSH_PANEL_WRITE__；0.8.0 含细状态条/专属会话/写通道/二次确认）
 locale/*.json     插件标题/描述（大管家 / Butler Console）
 icon.svg          插件图标
 tools/            单测（actions/board/butler/cluster/client-actions/taskview/tiers/trail/mesh-snapshot）、
@@ -1208,8 +1291,9 @@ CDP 断言（摘要）：五页导航与真实渲染（任务 6 / 事件 8 / 官
 
 ## 安全与红线
 
-- 页面零外链：无 `http(s)://`、无 `<link>`、无外链脚本/图片/字体、无 XHR/WebSocket；`fetch` 只走同源
-  相对路径；`href` 只有站内锚点与 SVG `<use>`。
+- 页面零外链：无 `http(s)://`、无协议相对地址、无外链脚本/图片/字体、无 `@import`、无 XHR/WebSocket；
+  只允许同源相对静态资源 `index.css`（单个 `<link rel="stylesheet">`）与 `index.js`（单个 `<script src>`），
+  且禁止绝对路径 / `..` 遍历；`fetch` 只走同源相对路径；`href` 只有站内锚点、SVG `<use>` 与 `index.css`。
 - 共享板 token 只在 Host 的请求头里；页面响应、错误文本、日志都没有它。
 - 动作端点只收白名单 id，不接受路径/命令/URL；拒绝先于副作用。
 - 面板**不提供**重启、结束或接管 DSH 进程的能力（按钮永久禁用，页面写明红线）。

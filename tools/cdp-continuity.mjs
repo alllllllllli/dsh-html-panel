@@ -201,6 +201,17 @@ async function startServer() {
       }
       return
     }
+    if (pathname === ROUTE + '/index.css' || pathname === ROUTE + '/index.js') {
+      try {
+        const type = pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8'
+        res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
+        res.end(await readFile(path.join(path.dirname(PAGE_FILE), path.basename(pathname))))
+      } catch (error) {
+        res.writeHead(500, { 'content-type': 'text/plain' })
+        res.end('read asset failed: ' + String((error && error.message) || error))
+      }
+      return
+    }
     if (pathname.startsWith(ROUTE + '/api/')) {
       if (state.mode === '404') {
         json(404, { ok: false, reason: 'fixture：路由未加载（HTTP 404）' })

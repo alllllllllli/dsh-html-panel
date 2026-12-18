@@ -1,0 +1,36 @@
+/* ---------- 永续常驻（0.9.9 页面侧）：未读徽标 / 常驻时长 / 今日归档 / 上下文预算 / 恢复说明 ---------- */
+.nav-badge.unread{
+  color:var(--accent);background:rgba(122,170,255,.16);border-color:rgba(122,170,255,.5);
+  font-weight:600;font-variant-numeric:tabular-nums;
+}
+.nav-badge.unread[hidden]{display:none}
+.cont-tag{
+  display:inline-flex;align-items:center;gap:4px;padding:0 6px;border-radius:var(--radius-xs);
+  border:1px solid var(--border-l1);background:var(--bg-layer-2);color:var(--label-tertiary);
+  font-family:var(--mono);font-size:10px;line-height:16px;white-space:nowrap;cursor:help;
+}
+.digest-btn{
+  height:22px;padding:0 8px;border-radius:var(--radius-xs);border:1px solid var(--border-l1);
+  background:var(--bg-layer-2);color:var(--label-secondary);font-family:var(--font);font-size:10.5px;
+  cursor:pointer;white-space:nowrap;
+}
+.digest-btn:hover{color:var(--label-primary);border-color:var(--border-l2)}
+.digest-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.restore-note{
+  flex:0 0 auto;margin:0;padding:3px 16px 4px;border-bottom:1px solid var(--border-l1);
+  font-size:10.5px;line-height:16px;color:var(--amber);background:rgba(245,158,11,.06);
+  cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.restore-note[hidden]{display:none}
+.pill[data-tone="warn"]{color:var(--amber)}
+.pill[data-tone="warn"] #pillContext{color:var(--amber)}
+.pill[data-tone="muted"]{color:var(--label-caption)}
+.digest{max-height:min(46vh,420px)}
+.digest-body{padding:4px 12px 2px;overflow:auto;min-height:36px;max-height:calc(min(46vh,420px) - 66px)}
+.digest-counts{margin:4px 0 6px;font-size:12px;line-height:18px;color:var(--label-secondary);font-variant-numeric:tabular-nums}
+.digest-empty{margin:8px 0;font-size:11.5px;line-height:18px;color:var(--label-tertiary)}
+.digest-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.digest-list li{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px;align-items:baseline;padding:3px 0;border-top:1px solid var(--border-l1);font-size:11.5px;line-height:17px}
+.dg-kind{color:var(--label-caption);font-size:10.5px}
+.dg-text{color:var(--label-secondary);overflow-wrap:anywhere}
+.dg-at{color:var(--label-caption);font-family:var(--mono);font-size:10px;text-align:right;white-space:nowrap}

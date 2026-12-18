@@ -192,6 +192,17 @@ async function startFixtureServer() {
       }
       return
     }
+    if (pathname === ROUTE + '/index.css' || pathname === ROUTE + '/index.js') {
+      try {
+        const type = pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8'
+        res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
+        res.end(await readFile(path.join(path.dirname(PAGE_FILE), path.basename(pathname))))
+      } catch (error) {
+        res.writeHead(500, { 'content-type': 'text/plain' })
+        res.end(String((error && error.message) || error))
+      }
+      return
+    }
     if (pathname === ROUTE + '/api/cluster') return sendJson(200, CLUSTER_REAL)
     if (pathname === ROUTE + '/api/board') return sendJson(200, BOARD_REAL)
     if (pathname === ROUTE + '/api/host') return sendJson(200, HOST_REAL)

@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { localCertificate } from './test-certificate.mjs';
 
 import {
   IrohLinkService,
@@ -16,6 +18,7 @@ import {
   runTicketCommand,
 } from '../lib/iroh-link/index.js';
 import { LocalFront } from '../lib/iroh-link/front.js';
+import { makeStaticLookup } from '../lib/iroh-link/shared.js';
 import { FrpTransport } from '../lib/iroh-link/transports/frp.js';
 import { IrohTransport } from '../lib/iroh-link/transports/iroh.js';
 import { SshTransport } from '../lib/iroh-link/transports/ssh.js';
@@ -165,10 +168,40 @@ test('normalizeIrohLinkConfig：frp 段归一化（remoteHost 去空格、remote
     },
   });
   assert.equal(config.transport, 'frp');
-  assert.deepEqual(config.peers.server.frp, { remoteHost: 'tunnel.sakurafrp.cc', remotePort: 12345 });
-  assert.deepEqual(config.peers.missing.frp, { remoteHost: '', remotePort: 0 });
+  assert.deepEqual(config.peers.server.frp, { remoteHost: 'tunnel.sakurafrp.cc', remotePort: 12345, mode: 'tcp' });
+  assert.deepEqual(config.peers.missing.frp, { remoteHost: '', remotePort: 0, mode: 'tcp' });
   assert.equal(config.peers.badPort.frp.remotePort, 0);
   assert.equal(config.peers.tooBig.frp.remotePort, 0);
+
+  const modes = normalizeIrohLinkConfig({
+    enabled: true,
+    peers: {
+      a: { localPort: 13080, frp: { remoteHost: 'a.example', remotePort: 80, mode: 'http' } },
+      b: { localPort: 13081, frp: { remoteHost: 'b.example', remotePort: 443, mode: '  HTTPS  ' } },
+      c: { localPort: 13082, frp: { remoteHost: 'c.example', remotePort: 8080, mode: 'gopher' } },
+    },
+  });
+  assert.equal(modes.peers.a.frp.mode, 'http');
+  assert.equal(modes.peers.b.frp.mode, 'https', 'mode 去空格 + 小写归一');
+  assert.equal(modes.peers.c.frp.mode, 'tcp', '未知 mode 回落 tcp，不丢 peer');
+});
+
+test('normalizeFrpTarget：caFile 可选（去空格保留；为空时不出现，保持既有目标形状）', () => {
+  const withCa = normalizeIrohLinkConfig({
+    enabled: true,
+    transport: 'frp',
+    peers: {
+      a: { localPort: 13080, frp: { remoteHost: 'relay.example.test', remotePort: 24443, mode: 'https', caFile: '  C:\\certs\\relay.example.test.crt  ' } },
+      b: { localPort: 13081, frp: { remoteHost: 'relay.example.test', remotePort: 24443, mode: 'https', caFile: '   ' } },
+    },
+  });
+  assert.deepEqual(withCa.peers.a.frp, {
+    remoteHost: 'relay.example.test',
+    remotePort: 24443,
+    mode: 'https',
+    caFile: 'C:\\certs\\relay.example.test.crt',
+  });
+  assert.deepEqual(withCa.peers.b.frp, { remoteHost: 'relay.example.test', remotePort: 24443, mode: 'https' });
 });
 
 test('probeInterconnectLink：101 升级算通，普通响应算"承载通/鉴权失败"，连不上算断', async () => {
@@ -351,7 +384,7 @@ test('FrpTransport：配置型承载——start 不拉进程，状态/前端口�
     },
   });
   assert.equal(transport.localEndpoint, 'tunnel.sakurafrp.cc:12345');
-  assert.deepEqual(transport.frontTarget, { host: 'tunnel.sakurafrp.cc', port: 12345 });
+  assert.deepEqual(transport.frontTarget, { host: 'tunnel.sakurafrp.cc', port: 12345, mode: 'tcp' });
   assert.equal(transport.ticket, null);
   assert.equal(transport.isRunning(), false);
   assert.equal(transport.status().state, 'stopped');
@@ -363,6 +396,7 @@ test('FrpTransport：配置型承载——start 不拉进程，状态/前端口�
   assert.equal(status.id, 'frp');
   assert.equal(status.pid, null);
   assert.equal(status.state, 'running');
+  assert.equal(status.mode, 'tcp');
   assert.equal(status.ticket, null);
   assert.equal(status.lastError, null);
 
@@ -642,7 +676,7 @@ test('服务：frp 承载 → LocalFront 直连公网后端，101 判 up（不�
   const { service, timers, fronts } = buildService({ config, transports: { frp: FrpTransport } });
   await service.start();
   await flush();
-  assert.deepEqual(fronts[0].target, { host: 'tunnel.sakurafrp.cc', port: 12345 }, '前端口要指向公网目标');
+  assert.deepEqual(fronts[0].target, { host: 'tunnel.sakurafrp.cc', port: 12345, mode: 'tcp' }, '前端口要指向公网目标');
   const started = service.status().peers[0];
   assert.equal(started.transport, 'frp');
   assert.equal(started.pid, null);
@@ -777,6 +811,271 @@ test('LocalFront：setTarget 支持远程 host:port（frp 公网后端），数�
     front.close();
     backend.server.close();
   }
+});
+
+test('FrpTransport：mode http/https 归一化并透传给前端口目标；非法 mode 回落 tcp', async () => {
+  for (const [mode, port] of [['http', 80], ['https', 443], ['HTTP', 8080], ['gopher', 9000]]) {
+    const config = normalizeIrohLinkConfig({
+      enabled: true,
+      transport: 'frp',
+      peers: { mcloud: { localPort: 13086, frp: { remoteHost: 'tunnel.sakurafrp.cc', remotePort: port, mode } } },
+    });
+    const transport = new FrpTransport({ peer: config.peers.mcloud, config });
+    await transport.start();
+    const expectedMode = mode === 'http' || mode === 'HTTP' ? 'http' : (mode === 'https' ? 'https' : 'tcp');
+    assert.equal(transport.frontTarget.mode, expectedMode);
+    assert.equal(transport.status().mode, expectedMode);
+    assert.equal(transport.localEndpoint, `tunnel.sakurafrp.cc:${port}`);
+    transport.stop();
+  }
+});
+
+test('LocalFront：frp http 模式把 Host 改写为公网目标，响应与请求体往返', async () => {
+  const seen = [];
+  const upstream = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      seen.push({ url: req.url, host: req.headers.host, custom: req.headers['x-probe'], method: req.method, body });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, host: req.headers.host, body }));
+    });
+  });
+  await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+  const upstreamPort = upstream.address().port;
+  const front = new LocalFront({ localPort: await freeNetPort() });
+  await front.listen();
+  try {
+    front.setTarget({ host: '127.0.0.1', port: upstreamPort, mode: 'http' });
+    const response = await new Promise((resolve, reject) => {
+      const req = http.request({
+        host: '127.0.0.1', port: front.localPort, path: '/echo?x=1', method: 'POST',
+        headers: { host: `127.0.0.1:${front.localPort}`, 'x-probe': 'yes', 'content-type': 'text/plain' },
+      }, (res) => {
+        let data = '';
+        res.on('data', (chunk) => { data += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode, body: data }));
+      });
+      req.on('error', reject);
+      req.end('hello-frp');
+    });
+    assert.equal(response.status, 200);
+    const parsed = JSON.parse(response.body);
+    assert.equal(parsed.host, `127.0.0.1:${upstreamPort}`);
+    assert.equal(parsed.body, 'hello-frp');
+    assert.deepEqual(seen, [{
+      url: '/echo?x=1', host: `127.0.0.1:${upstreamPort}`, custom: 'yes', method: 'POST', body: 'hello-frp',
+    }]);
+  } finally {
+    front.close();
+    upstream.close();
+  }
+});
+
+test('LocalFront：frp http 模式 Upgrade（WebSocket）改写 Host 并双向透传', async () => {
+  const seen = [];
+  const upstream = http.createServer((req, res) => { res.statusCode = 404; res.end(); });
+  upstream.on('upgrade', (req, socket) => {
+    seen.push({ url: req.url, host: req.headers.host, auth: req.headers.authorization, upgrade: req.headers.upgrade });
+    socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+    socket.on('data', (chunk) => socket.write('echo:' + chunk));
+    socket.on('error', () => {});
+  });
+  await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+  const upstreamPort = upstream.address().port;
+  const front = new LocalFront({ localPort: await freeNetPort() });
+  await front.listen();
+  try {
+    front.setTarget({ host: '127.0.0.1', port: upstreamPort, mode: 'http' });
+    const socket = net.connect({ host: '127.0.0.1', port: front.localPort });
+    let buffer = '';
+    const waitFor = (needle, timeoutMs = 2000) => new Promise((resolve, reject) => {
+      if (buffer.includes(needle)) { resolve(); return; }
+      const timer = setTimeout(() => { cleanup(); reject(new Error(`timeout waiting for ${needle}, got ${buffer}`)); }, timeoutMs);
+      const onData = (chunk) => {
+        buffer += String(chunk);
+        if (buffer.includes(needle)) { cleanup(); resolve(); }
+      };
+      const onError = (err) => { cleanup(); reject(err); };
+      const cleanup = () => { clearTimeout(timer); socket.off('data', onData); socket.off('error', onError); };
+      socket.on('data', onData);
+      socket.on('error', onError);
+    });
+    socket.on('error', () => {});
+    await new Promise((resolve) => socket.once('connect', resolve));
+    socket.write(
+      `GET /interconnect/link HTTP/1.1\r\nHost: 127.0.0.1:${front.localPort}\r\n` +
+      'Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\n' +
+      'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nAuthorization: Bearer probe-token\r\n\r\n',
+    );
+    await waitFor('101 Switching Protocols');
+    socket.write('ping');
+    await waitFor('echo:ping');
+    assert.deepEqual(seen, [{
+      url: '/interconnect/link',
+      host: `127.0.0.1:${upstreamPort}`,
+      auth: 'Bearer probe-token',
+      upgrade: 'websocket',
+    }]);
+    socket.destroy();
+  } finally {
+    front.close();
+    upstream.close();
+  }
+});
+
+test('LocalFront：frp http 模式上游不可达 → 502 可读响应，不假装成功', async () => {
+  const deadPort = await freeNetPort();
+  const front = new LocalFront({ localPort: await freeNetPort() });
+  await front.listen();
+  try {
+    front.setTarget({ host: '127.0.0.1', port: deadPort, mode: 'http' });
+    const response = await new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port: front.localPort, path: '/down' }, (res) => {
+        let data = '';
+        res.on('data', (chunk) => { data += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode, body: data }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(response.status, 502);
+    assert.match(response.body, /frp 上游不可达/);
+  } finally {
+    front.close();
+  }
+});
+
+test('LocalFront：frp http 模式 Upgrade 上游不可达 → 502 可读响应，不假装成功', async () => {
+  const deadPort = await freeNetPort();
+  const front = new LocalFront({ localPort: await freeNetPort() });
+  await front.listen();
+  try {
+    front.setTarget({ host: '127.0.0.1', port: deadPort, mode: 'http' });
+    const socket = net.connect({ host: '127.0.0.1', port: front.localPort });
+    let buffer = '';
+    const result = await new Promise((resolve, reject) => {
+      socket.setTimeout(2500);
+      socket.on('data', (chunk) => { buffer += String(chunk); });
+      socket.on('end', () => resolve(buffer));
+      socket.on('close', () => resolve(buffer));
+      socket.on('timeout', () => { socket.destroy(); reject(new Error('timeout: ' + buffer)); });
+      socket.on('error', reject);
+      socket.once('connect', () => {
+        socket.write(
+          `GET /interconnect/link HTTP/1.1\r\nHost: 127.0.0.1:${front.localPort}\r\n` +
+          'Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\n' +
+          'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+        );
+      });
+    });
+    assert.match(result, /^HTTP\/1\.1 502 Bad Gateway/);
+  } finally {
+    front.close();
+  }
+});
+
+test('LocalFront：frp https 模式到公网入口走 TLS（严格校验，包含 WebSocket Upgrade）', async (t) => {
+  const { certPath, options } = localCertificate(t);
+  const upstream = https.createServer(options, (req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end(`tls-ok host=${req.headers.host}`);
+  });
+  await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+  const upstreamPort = upstream.address().port;
+  upstream.on('upgrade', (req, socket) => {
+    socket.on('error', () => {});
+    const valid = req.headers.host === 'localhost:' + upstreamPort && req.socket.servername === 'localhost';
+    socket.end(valid
+      ? 'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n'
+      : 'HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+  });
+  const front = new LocalFront({ localPort: await freeNetPort(), lookup: makeStaticLookup('127.0.0.1') });
+  await front.listen();
+  try {
+    front.setTarget({ host: 'localhost', port: upstreamPort, mode: 'https', caFile: certPath });
+    const response = await new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port: front.localPort, path: '/tls' }, (res) => {
+        let data = '';
+        res.on('data', (chunk) => { data += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode, body: data }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.body, `tls-ok host=localhost:${upstreamPort}`);
+    const probe = () => probeInterconnectLink({ port: front.localPort, token: 'test', timeoutMs: 3000 });
+    assert.equal((await probe()).statusCode, 101);
+    front.setTarget({ host: 'localhost', port: upstreamPort, mode: 'https' });
+    assert.equal((await probe()).statusCode, 502);
+  } finally {
+    front.close();
+    upstream.close();
+  }
+});
+
+test('LocalFront：frp https 严格校验 + caFile 信任自签证书（不关校验），lookup 只改连接地址、不改 SNI/Host', async (t) => {
+  const { certPath, options } = localCertificate(t);
+  const upstream = https.createServer(options, (req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end(`tls-ca-ok host=${req.headers.host}`);
+  });
+  await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+  const upstreamPort = upstream.address().port;
+  // 证书 CN/SAN=localhost；lookup 固定到 127.0.0.1，验证 SNI 与主机名校验仍按 localhost 做。
+  const front = new LocalFront({ localPort: await freeNetPort(), lookup: makeStaticLookup('127.0.0.1') });
+  await front.listen();
+  const getOnce = () => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: front.localPort, path: '/tls' }, (res) => {
+      let data = '';
+      res.on('data', (chunk) => { data += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode, body: data }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+  try {
+    front.setTarget({ host: 'localhost', port: upstreamPort, mode: 'https', caFile: certPath });
+    const ok = await getOnce();
+    assert.equal(ok.status, 200, 'caFile 指定自签证书后严格校验应通过');
+    assert.equal(ok.body, `tls-ca-ok host=localhost:${upstreamPort}`);
+
+    front.setTarget({ host: 'localhost', port: upstreamPort, mode: 'https' });
+    const noCa = await getOnce();
+    assert.equal(noCa.status, 502, '不传 caFile 时严格校验必须拒绝自签证书，不能悄悄放行');
+    assert.match(noCa.body, /frp 上游不可达/);
+
+    front.setTarget({ host: 'localhost', port: upstreamPort, mode: 'https', caFile: path.join(os.tmpdir(), 'no-such-ca-9f2a.pem') });
+    const badCa = await getOnce();
+    assert.equal(badCa.status, 502, 'caFile 读不到要可读地失败');
+    assert.match(badCa.body, /CA 文件读取失败/);
+  } finally {
+    front.close();
+    upstream.close();
+  }
+});
+
+test('FrpTransport：https + caFile 透传到 frontTarget；caFile 不可读时 start() 报可读错（不做网络 IO）', async (t) => {
+  const { certPath } = localCertificate(t);
+  const good = new FrpTransport({
+    peer: { name: 'server', localPort: 13086, frp: { remoteHost: 'relay.example.test', remotePort: 24443, mode: 'https', caFile: certPath } },
+  });
+  assert.deepEqual(good.frontTarget, { host: 'relay.example.test', port: 24443, mode: 'https', caFile: certPath });
+  await good.start();
+  assert.equal(good.isRunning(), true);
+
+  const missing = new FrpTransport({
+    peer: { name: 'server', localPort: 13086, frp: { remoteHost: 'relay.example.test', remotePort: 24443, mode: 'https', caFile: path.join(os.tmpdir(), 'no-such-ca-3c71.pem') } },
+  });
+  await assert.rejects(() => missing.start(), /caFile 不可用/);
+  assert.equal(missing.isRunning(), false);
+
+  const tcp = new FrpTransport({
+    peer: { name: 'server', localPort: 13086, frp: { remoteHost: 'relay.example.test', remotePort: 24443, mode: 'tcp', caFile: path.join(os.tmpdir(), 'no-such-ca-3c71.pem') } },
+  });
+  await tcp.start();
+  assert.equal(tcp.isRunning(), true, 'caFile 只在 https 模式校验/使用，tcp 不因它失败');
 });
 
 // ---------- 1.0.0：大管家插件 apply() 的接线（承载层内建后的挂载 / 卸载） ----------

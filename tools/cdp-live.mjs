@@ -242,6 +242,17 @@ async function startFixtureServer() {
       }
       return
     }
+    if (pathname === `${ROUTE}/index.css` || pathname === `${ROUTE}/index.js`) {
+      try {
+        const type = pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8'
+        res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
+        res.end(await readFile(path.join(path.dirname(PAGE_FILE), path.basename(pathname))))
+      } catch (error) {
+        res.writeHead(500, { 'content-type': 'text/plain' })
+        res.end('asset read failed: ' + String((error && error.message) || error))
+      }
+      return
+    }
     for (const name of ['cluster', 'board', 'host']) {
       if (pathname === `${ROUTE}/api/${name}`) {
         const fixture = state.fixtures[name]

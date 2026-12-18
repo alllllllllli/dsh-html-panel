@@ -244,6 +244,14 @@ async function startFixtureServer() {
         return send(500, 'text/plain', 'page read failed: ' + String((error && error.message) || error))
       }
     }
+    if (pathname === `${ROUTE}/index.css` || pathname === `${ROUTE}/index.js`) {
+      try {
+        const type = pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8'
+        return send(200, type, await readFile(path.join(path.dirname(PAGE_FILE), path.basename(pathname))))
+      } catch (error) {
+        return send(500, 'text/plain', 'asset read failed: ' + String((error && error.message) || error))
+      }
+    }
     if (pathname === '/harness.html') return send(200, 'text/html; charset=utf-8', HARNESS_HTML)
     if (pathname === '/harness-silent.html') return send(200, 'text/html; charset=utf-8', HARNESS_SILENT_HTML)
     if (pathname === `${ROUTE}/api/cluster`) {

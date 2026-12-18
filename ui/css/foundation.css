@@ -1,0 +1,137 @@
+/* 大管家 · 基础令牌与控件（同源、无外部字体）
+ *
+ * 视觉 token 直接取自本机 DSH 安装包 app.asar：
+ *   @deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css
+ *   @deepseek-ai/dsh-client-ui-theme/src/styles/base.css
+ *   @deepseek-ai/dsh-client-ui-theme/src/styles/gradient-shadow-text.css
+ *   @deepseek-ai/dsh-client-ui-conversation/.../ConversationRoot.module.css
+ *   @deepseek-ai/dsh-client-ui-conversation/.../InputBar.module.css
+ *   @deepseek-ai/dsh-client-ui-chat/.../AssistantMarkdown.module.css
+ *   @deepseek-ai/dsh-client-ui-chat/.../MessageIconActions.module.css
+ *   @deepseek-ai/dsh-client-ui-chat/.../ReasoningRow.module.css
+ * 深色主题值（body[data-ds-dark-theme]）见下方 :root 注释。
+ */
+:root{
+  /* 色板：dark 主题 alias 解析后的真实值 */
+  --bg-base:rgb(21,21,23);          /* --dsw-alias-bg-base = bluish-950 */
+  --bg-layer-1:rgb(35,35,36);       /* --dsw-alias-bg-layer-1 = bluish-875 */
+  --bg-layer-2:rgb(44,44,46);       /* --dsw-alias-bg-layer-2 = bluish-850 */
+  --bg-layer-3:rgb(53,54,56);       /* --dsw-alias-bg-layer-3 = bluish-800 */
+  --sidebar-fill:rgb(27,27,28);     /* --dsw-specific-sidebar-fill = bluish-900 */
+  --sidebar-active:rgb(67,69,74);   /* --dsw-specific-sidebar-nav-item-active = bluish-750 */
+  --input-major:rgb(44,44,46);      /* --dsw-specific-input-major = bluish-850 */
+  --card-fill:rgb(27,27,28);        /* --dsw-alias-markdown-code-block = bluish-900 */
+  --inline-code:rgb(41,41,41);      /* --dsw-alias-markdown-inline-code = neutral-800 */
+
+  --label-primary:rgb(249,250,251);   /* --dsw-alias-label-primary = bluish-50 */
+  --label-secondary:rgb(207,211,214); /* --dsw-alias-label-secondary = bluish-300 */
+  --label-tertiary:rgb(173,178,184);  /* --dsw-alias-label-tertiary = bluish-400 */
+  --label-caption:rgb(129,133,140);   /* --dsw-alias-label-caption = bluish-600 */
+  --label-dimmed:rgb(67,69,74);       /* --dsw-alias-label-dimmed = bluish-750 */
+
+  --border-l1:rgba(255,255,255,.06);
+  --border-l2:rgba(255,255,255,.12);
+  --border-l3:rgba(255,255,255,.16);
+  --border-l4:rgba(255,255,255,.2);
+  --hover:rgba(255,255,255,.08);
+  --hover-solid:rgb(53,54,56);
+
+  --accent:rgb(122,170,255);        /* business-primary / link / send = deepseek-400 */
+  --accent-strong:rgb(65,118,230);  /* --dsw-alias-button-info-hover = deepseek-500 */
+  --green:rgb(34,197,94);           /* --dsw-alias-state-success-primary = green-500 */
+  --green-soft:rgb(78,209,126);     /* --dsw-alias-state-success-secondary = green-400 */
+  --amber:rgb(245,158,11);          /* --dsw-alias-state-warn-primary = amber-500 */
+  --red:rgb(242,90,90);             /* --dsw-alias-state-error-primary = red-400 */
+  --violet:rgb(167,139,250);        /* --dsw-alias-state-done-primary = violet-400 */
+  --scrollbar:rgb(60,60,61);        /* --dsw-alias-scrollbar-bg-l1 = neutral-700 */
+  --scrollbar-hover:rgb(84,85,87);  /* --dsw-alias-scrollbar-hover-l1 = neutral-600 */
+  --tooltip-bg:rgb(67,69,74);       /* --dsw-alias-tooltip-bg = bluish-750 */
+
+  /* 字体：--dsh-font-family-text-default / --dsh-font-family-code-default */
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Helvetica Neue',Helvetica,Arial,sans-serif;
+  --mono:'SF Mono','JetBrains Mono','Fira Code',Consolas,'Liberation Mono',Menlo,Courier,'PingFang SC','Microsoft YaHei';
+
+  /* 圆角：--dsw-radius-* */
+  --radius-xs:4px;--radius-sm:8px;--radius-md:12px;--radius-lg:16px;--radius-xl:20px;--radius-panel:28px;
+  /* elevation：--dsw-elevation-soft / --dsw-elevation-panel */
+  --elevation-soft:0 0 0 0.5px var(--border-l2),0 4px 16px 0 rgba(0,0,0,.03),0 0 24px 0 rgba(0,0,0,.03);
+  --elevation-panel:0 0 0 0.5px var(--border-l3),0 3px 8px 0 rgba(0,0,0,.03),0 0 16px 0 rgba(0,0,0,.02);
+  /* 会话列宽：--dsh-chat-content-width = clamp(680px, 64%, 920px) */
+  --chat-w:clamp(680px,64%,920px);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg-base);color:var(--label-primary);
+  font-family:var(--font);font-size:14px;line-height:24px;
+  overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+button{font-family:inherit;color:inherit;background:transparent;border:0;padding:0}
+::selection{background:rgba(122,170,255,.28);color:#fff}
+*{scrollbar-width:thin;scrollbar-color:var(--scrollbar) transparent}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--scrollbar);border-radius:999px}
+::-webkit-scrollbar-thumb:hover{background:var(--scrollbar-hover)}
+::-webkit-scrollbar-corner{background:transparent}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- 内联 SVG 图标 ---------- */
+.sprite{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.i{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:inline-block;vertical-align:-2.5px;flex:0 0 auto}
+.flip{transform:scaleY(-1)}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex:0 0 auto;background:var(--label-dimmed)}
+.dot.run{background:var(--green);box-shadow:0 0 0 3px rgba(34,197,94,.12);animation:pulse 2.6s ease-in-out infinite}
+.dot.idle{background:rgb(84,85,87)}
+.dot.queue{background:var(--amber)}
+.dot.blocked{background:var(--red)}
+.dot.done{background:var(--violet)}
+@keyframes pulse{
+  0%,100%{box-shadow:0 0 0 2px rgba(34,197,94,.18)}
+  50%{box-shadow:0 0 0 4px rgba(34,197,94,.04)}
+}
+
+/* ---------- 应用外壳 ---------- */
+.app{display:flex;height:100vh;height:100dvh;overflow:hidden}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* ---------- 左栏：侧边导航 ---------- */
+.side{
+  flex:0 0 200px;display:flex;flex-direction:column;min-height:0;
+  background:var(--sidebar-fill);border-right:1px solid var(--border-l3);
+}
+.brand{display:flex;align-items:center;gap:10px;padding:14px 12px 10px;min-width:0}
+.logo{
+  width:32px;height:32px;border-radius:var(--radius-sm);display:grid;place-items:center;
+  background:var(--bg-layer-2);border:1px solid var(--border-l2);color:var(--label-primary);
+}
+.logo .i{width:17px;height:17px}
+.brand-tx{min-width:0}
+.brand-t{font-size:15px;line-height:22px;font-weight:600;letter-spacing:.01em;white-space:nowrap}
+.brand-s{font-family:var(--mono);font-size:9.5px;line-height:14px;color:var(--label-caption);letter-spacing:.14em;margin-top:1px}
+.nav{padding:8px 8px 0;display:flex;flex-direction:column;gap:2px;min-height:0}
+.nav-item{
+  display:flex;align-items:center;gap:9px;width:100%;height:32px;padding:0 9px;
+  border-radius:var(--radius-sm);color:var(--label-secondary);font-size:13px;line-height:20px;
+  font-weight:500;cursor:pointer;text-align:left;transition:background .12s,color .12s;
+}
+.nav-item .i{width:16px;height:16px;color:var(--label-tertiary)}
+.nav-item:hover{background:var(--hover);color:var(--label-primary)}
+.nav-item:hover .i{color:var(--label-primary)}
+.nav-item.active{background:var(--sidebar-active);color:var(--label-primary)}.nav-item.active .i{color:var(--label-primary)}
+.nav-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-badge{
+  font-family:var(--mono);font-size:10px;line-height:16px;height:16px;padding:0 5px;
+  color:var(--label-tertiary);background:var(--bg-layer-1);border:1px solid var(--border-l1);border-radius:var(--radius-xs);
+}
+.nav-item.active .nav-badge{color:var(--label-secondary);background:rgba(255,255,255,.06);border-color:var(--border-l2)}
+.side-foot{
+  margin-top:auto;padding:10px 12px 12px;border-top:1px solid var(--border-l1);
+  display:flex;flex-direction:column;gap:2px;
+}
+.sf-1{display:flex;align-items:center;gap:7px;font-size:12px;line-height:18px;color:var(--label-secondary)}
+.sf-dev{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--label-caption)}
+.sf-sub{font-size:11px;line-height:17px;color:var(--label-caption)}
+.sf-ver{font-family:var(--mono);font-size:9.5px;line-height:15px;color:var(--label-dimmed);margin-top:4px}

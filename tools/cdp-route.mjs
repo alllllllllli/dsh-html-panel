@@ -83,6 +83,12 @@ async function startFixtureServer() {
       res.end(html)
       return
     }
+    if (pathname === `${ROUTE}/index.css` || pathname === `${ROUTE}/index.js`) {
+      const type = pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8'
+      res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
+      res.end(await readFile(path.join(path.dirname(PAGE_FILE), path.basename(pathname))))
+      return
+    }
     if (pathname === `${ROUTE}/api/butler/route`) {
       if (req.method === 'POST') {
         let raw = ''

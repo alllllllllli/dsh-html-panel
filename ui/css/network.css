@@ -1,0 +1,80 @@
+/* ---------- 1.3.0：网络路线（设置页；只做一块表格，全部用现有 token） ---------- */
+.route-card{gap:8px}
+.route-global{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font:400 11.5px/18px var(--font);color:var(--label-tertiary);white-space:nowrap}
+.route-hint{margin:0;font-size:11.5px;line-height:17px;color:var(--label-caption);overflow-wrap:anywhere}
+.route-table{display:flex;flex-direction:column;min-width:0}
+.route-row{
+  display:grid;grid-template-columns:minmax(84px,.9fr) 118px 108px 52px minmax(0,1.5fr);
+  gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--border-l1);min-width:0;
+}
+.route-row.route-th{border-top:0;padding:0 0 3px;font-size:10.5px;line-height:15px;color:var(--label-caption)}
+.route-name{display:flex;align-items:center;gap:6px;min-width:0}
+.route-name b{font-size:12.5px;font-weight:550;color:var(--label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.route-tag{flex:0 0 auto;font-size:9.5px;line-height:14px;padding:0 4px;border:1px solid var(--border-l1);border-radius:var(--radius-xs);color:var(--label-caption)}
+.route-actual{font-family:var(--mono);font-size:11px;color:var(--label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.route-actual.up{color:var(--green-soft)}
+.route-actual.degraded{color:var(--amber)}
+.route-actual.down{color:var(--label-caption)}
+.route-rtt{margin-left:6px;font-family:var(--mono);font-size:10px;color:var(--label-caption)}
+.route-select{
+  width:100%;max-width:108px;height:26px;padding:0 4px;border-radius:var(--radius-sm);
+  border:1px solid var(--border-l2);background:var(--bg-base);color:var(--label-primary);
+  font:inherit;font-size:11.5px;color-scheme:inherit;
+}
+.route-select:disabled{opacity:.55;cursor:not-allowed}
+.route-test{height:26px;padding:0 8px;font-size:11.5px}
+.route-reason{min-width:0;font-size:11px;line-height:16px;color:var(--label-caption);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.route-reason[data-tone="warn"]{color:var(--amber)}
+.route-reason[data-tone="bad"]{color:var(--red)}
+.route-reason[data-tone="ok"]{color:var(--green-soft)}
+.route-empty{margin:4px 0 0;font-size:12px;line-height:18px;color:var(--label-caption)}
+@media (max-width:900px){
+  .route-card .card-h{flex-wrap:wrap}
+  #route-h{white-space:nowrap}
+  .route-global{margin-left:0;order:3;width:100%;justify-content:space-between}
+  #routeRefresh{order:2;margin-left:auto}
+  .route-row{grid-template-columns:minmax(84px,1.2fr) minmax(76px,1fr) 96px 48px;grid-template-areas:"name actual mode test" "reason reason reason reason";row-gap:1px}
+  .route-name{grid-area:name}
+  .route-actual{grid-area:actual}
+  .route-select{grid-area:mode;max-width:96px}
+  .route-test{grid-area:test}
+  .route-reason{grid-area:reason;white-space:normal;font-size:10.5px;line-height:15px}
+  .route-th{display:none}
+}
+
+/* ---------- 1.4.0：frp 公网目标（设置页；沿用 route 卡片样式与 token） ---------- */
+.frp-card{gap:8px}
+.frp-refresh{margin-left:auto;height:26px;padding:0 10px;font-size:11.5px}
+.frp-table{display:flex;flex-direction:column;min-width:0}
+.frp-row{
+  display:grid;grid-template-columns:minmax(96px,.85fr) minmax(120px,1.1fr) 68px 132px 116px minmax(0,1.4fr);
+  gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--border-l1);min-width:0;
+}
+.frp-row.frp-th{border-top:0;padding:0 0 3px;font-size:10.5px;line-height:15px;color:var(--label-caption)}
+.frp-name{display:flex;align-items:center;gap:6px;min-width:0}
+.frp-name b{font-size:12.5px;font-weight:550;color:var(--label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frp-input{
+  width:100%;min-width:0;height:26px;padding:0 6px;border-radius:var(--radius-sm);
+  border:1px solid var(--border-l2);background:var(--bg-base);color:var(--label-primary);
+  font-family:var(--mono);font-size:11.5px;box-sizing:border-box;
+}
+.frp-input::placeholder{color:var(--label-caption)}
+.frp-input:disabled{opacity:.55;cursor:not-allowed}
+.frp-ops{display:flex;align-items:center;gap:4px;min-width:0}
+.frp-ops .btn{height:26px;padding:0 8px;font-size:11.5px;white-space:nowrap}
+.frp-ops .btn:disabled{opacity:.45;cursor:not-allowed}
+.frp-msg{min-width:0;font-size:11px;line-height:16px;color:var(--label-caption);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frp-msg[data-tone="ok"]{color:var(--green-soft)}
+.frp-msg[data-tone="bad"]{color:var(--red)}
+@media (max-width:900px){
+  .frp-card .card-h{flex-wrap:wrap}
+  #frp-h{white-space:nowrap}
+  .frp-row{grid-template-columns:minmax(84px,1fr) minmax(120px,1.3fr) 68px 96px;grid-template-areas:"name host port mode" "ops ops ops ops" "msg msg msg msg";row-gap:4px}
+  .frp-name{grid-area:name}
+  .frp-host{grid-area:host}
+  .frp-port{grid-area:port}
+  .frp-row .frp-mode{grid-area:mode;max-width:none}
+  .frp-ops{grid-area:ops}
+  .frp-msg{grid-area:msg;white-space:normal}
+  .frp-th{display:none}
+}

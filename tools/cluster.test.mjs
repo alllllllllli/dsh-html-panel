@@ -22,6 +22,7 @@ import { createServer } from 'node:http'
 import { test } from 'node:test'
 
 import { BUTLER_ROUTE_FILE, BUTLER_STREAM_FILE, CLUSTER_FILE, ROUTE_PREFIX, SNAPSHOT_FILE, apply, inject } from '../lib/index.js'
+import { BUTLER_FRP_FILE } from '../lib/frp-targets.js'
 import { buildCluster, sanitizeOrigin } from '../lib/cluster.js'
 
 const FIXED_NOW = 1_795_000_000_000
@@ -383,10 +384,10 @@ test('inject 同时声明 webServer 与 interconnect；注册 prefix + exact act
   assert.equal(typeof actionRoute.handler, 'function')
   // 0.8.0：两条 M2 写路由也是 exact raw handler。
   const exactPaths = host.registrations.filter(route => route.kind === 'exact').map(route => route.path)
-  assert.deepEqual(exactPaths, ['/dsh-html-panel/api/action', '/dsh-html-panel/api/butler/say', '/dsh-html-panel/api/butler/session', '/dsh-html-panel/api/butler/model-catalog', '/dsh-html-panel/api/butler/select-model', '/dsh-html-panel/' + BUTLER_STREAM_FILE, '/dsh-html-panel/' + BUTLER_ROUTE_FILE])
+  assert.deepEqual(exactPaths, ['/dsh-html-panel/api/action', '/dsh-html-panel/api/butler/say', '/dsh-html-panel/api/butler/session', '/dsh-html-panel/api/butler/model-catalog', '/dsh-html-panel/api/butler/select-model', '/dsh-html-panel/' + BUTLER_STREAM_FILE, '/dsh-html-panel/' + BUTLER_ROUTE_FILE, '/dsh-html-panel/' + BUTLER_FRP_FILE])
   for (const route of host.registrations.filter(item => item.kind === 'exact')) {
     assert.equal(typeof route.handler, 'function')
   }
-  assert.equal(host.effects.length, 10) // prefix + 7 exact + hub dispose effect + iroh 承载（1.0.0）
+  assert.equal(host.effects.length, 11) // prefix + 8 exact + hub dispose effect + iroh 承载（1.0.0）
   for (const effect of host.effects) assert.match(effect, /dsh-html-panel/)
 })

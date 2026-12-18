@@ -1,0 +1,104 @@
+/* ---------- 任务 / 事件 ---------- */
+.tabs{display:flex;align-items:center;gap:18px;min-width:0;border-bottom:1px solid var(--border-l1);padding-bottom:2px}
+.tabs .tab{min-height:28px;margin:0;padding:4px 2px;font-size:12.5px;line-height:18px}
+.tabs .tab::after{left:2px;right:2px}
+.tab .n{font-family:var(--mono);font-size:10px;color:var(--label-caption);margin-left:5px}
+.item-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.item{background:var(--bg-layer-1);border:1px solid var(--border-l1);border-radius:var(--radius-md);overflow:hidden}
+.item-row{display:flex;align-items:flex-start;gap:9px;width:100%;padding:9px 11px;text-align:left;cursor:pointer}
+.item-row:hover{background:var(--hover)}
+.item-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
+.item-title{font-size:13px;line-height:20px;font-weight:550;color:var(--label-primary);overflow-wrap:anywhere}
+.item-meta{font-family:var(--mono);font-size:10.5px;line-height:16px;color:var(--label-caption);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{
+  flex:0 0 auto;min-width:52px;text-align:center;font-size:10.5px;line-height:18px;padding:0 6px;
+  border-radius:var(--radius-xs);border:1px solid var(--border-l1);background:var(--bg-layer-2);color:var(--label-tertiary);white-space:nowrap;
+}
+.st.leased{color:var(--accent);border-color:rgba(122,170,255,.4);background:rgba(122,170,255,.08)}
+.st.awaiting{color:var(--amber);border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.08)}
+.st.undelivered{color:var(--red);border-color:rgba(242,90,90,.4);background:rgba(242,90,90,.08)}
+.st.stale{color:var(--label-caption);border-color:var(--border-l2);background:rgba(255,255,255,.03)}
+.st.done{color:var(--violet);border-color:rgba(167,139,250,.4);background:rgba(167,139,250,.08)}
+.st.unknown{color:var(--label-caption)}
+.chev{color:var(--label-caption);font-size:11px;line-height:20px;flex:0 0 auto;transition:transform .14s}
+.item-row[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.item-detail{padding:2px 11px 10px;border-top:1px solid var(--border-l1);display:flex;flex-direction:column;gap:3px}
+.item-detail[hidden]{display:none}
+.row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;font-size:12px;line-height:18px;padding:2px 0}
+.row b{color:var(--label-tertiary);font-weight:500}
+.row span{color:var(--label-secondary);overflow-wrap:anywhere}
+.item.evt{display:flex;flex-direction:column;gap:3px;padding:9px 11px}
+.evt-row{display:flex;align-items:baseline;gap:8px;min-width:0}
+.evt-time{font-family:var(--mono);font-size:10.5px;color:var(--label-caption);flex:0 0 auto}
+.evt-kind{font-size:10.5px;line-height:16px;padding:0 5px;border-radius:var(--radius-xs);border:1px solid var(--border-l1);background:var(--bg-layer-2);color:var(--label-tertiary)}
+.evt-rel{margin-left:auto;font-size:10.5px;color:var(--label-caption);flex:0 0 auto}
+.evt-text{font-size:12.5px;line-height:19px;color:var(--label-secondary);overflow-wrap:anywhere}
+.evt-meta{font-family:var(--mono);font-size:10.5px;line-height:16px;color:var(--label-caption);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- 卡片 / 待办 ---------- */
+.card{background:var(--bg-layer-1);border:1px solid var(--border-l1);border-radius:var(--radius-md);padding:11px 13px;display:flex;flex-direction:column;gap:9px;min-width:0}
+.card-h{display:flex;align-items:center;gap:8px;font-size:13px;line-height:20px;font-weight:600;color:var(--label-primary);min-width:0}
+.card-h .count{font-family:var(--mono);font-size:10.5px;font-weight:400;color:var(--label-caption)}
+.todo-form{display:flex;gap:8px}
+.todo-form input{
+  flex:1 1 auto;min-width:0;height:30px;padding:0 10px;border-radius:var(--radius-sm);
+  border:1px solid var(--border-l2);background:var(--bg-base);color:var(--label-primary);font:inherit;font-size:12.5px;
+}
+.todo-form input::placeholder{color:var(--label-caption)}
+.todo-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.todo{display:flex;align-items:center;gap:8px;padding:3px 2px;font-size:12.5px;line-height:19px;min-width:0}
+.todo input[type="checkbox"]{accent-color:var(--accent);width:14px;height:14px;flex:0 0 auto}
+.todo label{flex:1 1 auto;min-width:0;color:var(--label-secondary);overflow-wrap:anywhere;cursor:pointer}
+.todo.is-done label{color:var(--label-caption);text-decoration:line-through}
+.todo .del{color:var(--label-caption);cursor:pointer;font-size:12px;padding:0 4px}
+.todo .del:hover{color:var(--red)}
+.todo-empty{margin:0;font-size:12px;color:var(--label-caption)}
+.todo-foot{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--label-tertiary)}
+.store-hint{margin:0;font-size:10.5px;line-height:16px;color:var(--label-caption)}
+.store-hint.bad{color:var(--amber)}
+.btn,.muted-btn{
+  height:28px;padding:0 10px;border-radius:var(--radius-sm);border:1px solid var(--border-l2);
+  background:var(--bg-layer-2);color:var(--label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;
+}
+.btn:hover,.muted-btn:hover{background:var(--hover-solid);color:var(--label-primary)}
+.btn.primary{border-color:rgba(122,170,255,.5);background:rgba(122,170,255,.14);color:var(--accent)}
+.btn.primary:hover{background:rgba(122,170,255,.22)}
+.btn:disabled,.muted-btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---------- 集群拓扑 / 设备列表 ---------- */
+.topo-figure{margin:0;padding:6px 2px 0;border:1px solid var(--border-l1);border-radius:var(--radius-md);background:var(--bg-layer-1);overflow:hidden}
+.topo{display:block;width:100%;height:auto;max-height:340px}
+.topo .edge{stroke:rgba(255,255,255,.16);stroke-width:1.4}
+.topo .node{cursor:default}
+.topo .node-rect{fill:var(--bg-base);stroke:var(--label-dimmed);stroke-width:1.4;rx:14}
+.topo .node-rect.online{stroke:var(--accent);fill:rgba(122,170,255,.07)}
+.topo .node-rect.offline{stroke:var(--label-dimmed);fill:var(--bg-layer-1)}
+.topo .node-rect.unknown{stroke:rgba(255,255,255,.2);stroke-dasharray:5 4;fill:transparent}
+.topo .node-label{fill:var(--label-secondary);font-family:var(--mono);font-size:13px}
+.topo .pending-dot{fill:none;stroke:rgba(255,255,255,.22);stroke-width:1.4;stroke-dasharray:4 3}
+.topo .pending-label{fill:var(--label-caption);font-family:var(--mono);font-size:11px}
+.topo-legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:11px;line-height:16px;color:var(--label-tertiary);padding:0 4px}
+.topo-legend .lg{display:inline-flex;align-items:center;gap:5px}
+.topo-legend .sw{width:12px;height:8px;border-radius:2px;border:1.4px solid var(--accent);background:rgba(122,170,255,.07)}
+.topo-legend .sw.offline{border-color:var(--label-dimmed);background:var(--bg-layer-1)}
+.topo-legend .sw.unknown{border-color:rgba(255,255,255,.2);border-style:dashed;background:transparent}
+.topo-others{margin:0;font-size:11.5px;line-height:17px;color:var(--label-tertiary)}
+.dev-list{display:flex;flex-direction:column;gap:2px}
+.dev-row{display:flex;align-items:center;gap:9px;padding:4px 2px;font-size:12.5px;line-height:19px;border-bottom:1px solid var(--border-l1);min-width:0}
+.dev-row:last-child{border-bottom:0}
+.dev-row b{font-weight:550;color:var(--label-primary);white-space:nowrap}
+.dev-id{font-family:var(--mono);font-size:10.5px;color:var(--label-caption);white-space:nowrap}
+.dev-link{margin-left:auto;font-size:11px;color:var(--label-tertiary);white-space:nowrap}
+.dev-link.up{color:var(--green-soft)}
+.dev-link.down{color:var(--label-caption)}
+.dev-origin{font-family:var(--mono);font-size:10.5px;color:var(--label-caption);max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dev-note{font-size:11px;color:var(--label-caption);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- 记忆 / 设置 ---------- */
+.memory-state{margin:0;font-size:12.5px;line-height:20px;color:var(--label-secondary)}
+.kv-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.kv-list li{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;font-size:12.5px;line-height:19px;padding:2px 0;border-bottom:1px solid var(--border-l1)}
+.kv-list li:last-child{border-bottom:0}
+.kv-list b{font-weight:500;color:var(--label-tertiary)}
+.kv-list span{color:var(--label-secondary);overflow-wrap:anywhere}
+.card .muted{margin:0}

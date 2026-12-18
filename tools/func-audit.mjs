@@ -6,8 +6,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const html = await readFile(path.join(ROOT, 'public', 'index.html'), 'utf8')
-const markup = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '')
+const pageMarkup = await readFile(path.join(ROOT, 'public', 'index.html'), 'utf8')
+const pageCss = await readFile(path.join(ROOT, 'public', 'index.css'), 'utf8')
+const pageJs = await readFile(path.join(ROOT, 'public', 'index.js'), 'utf8')
+// 页面 0.9.0 起拆成 index.html（壳 + 诊断/注入内联脚本）+ index.css + index.js；
+// 功能断言仍按"整页内容"对 CSS/JS 文本与 DOM 分别核对。
+const html = pageMarkup + '\n<style>\n' + pageCss + '\n</style>\n<script>\n' + pageJs + '\n</script>'
+const markup = pageMarkup.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '')
 
 const rows = []
 const ok = (n, cond, detail = '') => rows.push({ n, ok: !!cond, detail })

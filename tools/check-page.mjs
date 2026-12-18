@@ -6,11 +6,12 @@
  *       默认页面是本包的 public/index.html。
  *
  * 覆盖：
- *   - 单文件 / UTF-8 无 BOM / DOCTYPE / charset / lang；
- *   - **零外部引用**（无 http(s)://、无 <link>、无脚本/图片外链、无 XHR/WS；href 只有站内锚点）；
+ *   - 页面壳 public/index.html + 同源静态资源 public/index.css · public/index.js（UTF-8 无 BOM / DOCTYPE / charset / lang）；
+ *   - **零外部引用**（无 http(s)://、无外链 <link>/<script>/图片、无 XHR/WS；只允许同源相对 index.css / index.js；href 只有站内锚点）；
  *   - 同源只读路由：api/cluster · api/board · api/host · api/tiers · api/alerts ·
  *     api/butler/sessions · api/butler/dialog；写动作只 POST api/action；
- *   - 标签基本闭合 / 内联 CSS·JS 各一段 / CSS 花括号配平 / JS 可解析且 'use strict'；
+ *   - 标签基本闭合 / HTML 不内联 <style>、内联脚本仅诊断+注入配置两段、主程序走 index.js /
+ *     CSS 花括号配平 / JS 可解析且 'use strict'；
  *   - 改名：标题、品牌、导航都叫「大管家」，页面不再出现「HTML 面板」这个入口名；
  *   - V7 三栏结构与 DSH token（选中态是 DSH 真实灰底，不是绿色）；
  *   - 五页导航（大管家/任务/集群/记忆/设置）；
@@ -54,32 +55,56 @@ function check(name, ok, detail) {
 }
 
 const abs = resolve(target)
-let html = ''
+const pageDir = dirname(abs)
+let markup = ''
+let css = ''
+let js = ''
 try {
   const buf = await readFile(abs)
-  check('文件存在且非空', buf.length > 0, buf.length + ' B')
-  check('无 UTF-8 BOM', !(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf), '前 3 字节 ' + buf.slice(0, 3).toString('hex'))
-  html = buf.toString('utf8')
+  check('页面文件存在且非空', buf.length > 0, buf.length + ' B')
+  check('页面无 UTF-8 BOM', !(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf), '前 3 字节 ' + buf.slice(0, 3).toString('hex'))
+  markup = buf.toString('utf8')
 } catch (error) {
-  check('文件可读', false, String((error && error.message) || error))
+  check('页面文件可读', false, String((error && error.message) || error))
 }
-const bytes = Buffer.byteLength(html, 'utf8')
-const sha256 = createHash('sha256').update(Buffer.from(html, 'utf8')).digest('hex')
+async function readAsset(name, label) {
+  const assetPath = resolve(pageDir, name)
+  try {
+    const buf = await readFile(assetPath)
+    check(label + '存在且非空', buf.length > 0, buf.length + ' B')
+    check(label + '无 UTF-8 BOM', !(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf), '前 3 字节 ' + buf.slice(0, 3).toString('hex'))
+    return buf.toString('utf8')
+  } catch (error) {
+    check(label + '可读', false, String((error && error.message) || error))
+    return ''
+  }
+}
+const cssText = await readAsset('index.css', '样式文件 index.css ')
+const jsText = await readAsset('index.js', '脚本文件 index.js ')
+// 断言前统一换行为 LF：仓库在 Windows 上可能是 CRLF checkout，不能因此误报。
+css = cssText.replace(/\r\n/g, '\n')
+js = jsText.replace(/\r\n/g, '\n')
+// 逻辑上的整页文本：保留原来自检对 CSS/JS 内容的断言，同时不把资源再写回 HTML 文件。
+const html = (markup + '\n<style>\n' + css + '\n</style>\n<script>\n' + js + '\n</script>').replace(/\r\n/g, '\n')
+const bytes = Buffer.byteLength(markup, 'utf8') + Buffer.byteLength(cssText, 'utf8') + Buffer.byteLength(jsText, 'utf8')
+const sha256 = createHash('sha256')
+  .update(Buffer.from(markup, 'utf8'))
+  .update(Buffer.from(cssText, 'utf8'))
+  .update(Buffer.from(jsText, 'utf8'))
+  .digest('hex')
 
 /* ---------- 1. 文档基本形态 ---------- */
 check('DOCTYPE 在前', /^\s*<!DOCTYPE html>/i.test(html))
 check('charset=utf-8', /<meta charset="utf-8">/i.test(html))
 check('lang=zh-CN', /<html lang="zh-CN">/i.test(html))
-check('深色主题声明', /<meta name="color-scheme" content="dark">/i.test(html))
+check('支持跟随系统与深浅主题', /<meta name="color-scheme" content="light dark">/i.test(html) && ['system', 'light', 'dark'].every(value => html.includes('data-theme-option="' + value + '"')))
 check('viewport 声明', /<meta name="viewport"/i.test(html))
 
-/* ---------- 2. 零外部引用 ---------- */
+/* ---------- 2. 零外部引用（页面拆分后只允许同源相对 index.css / index.js） ---------- */
 const externalRules = [
   ['http(s):// 绝对地址', /https?:\/\//i],
   ['协议相对地址 src="//"', /(?:src|href)\s*=\s*["']\s*\/\//i],
-  ['<link> 标签', /<link\b/i],
   ['@import', /@import/i],
-  ['<script src>', /<script\b[^>]*\bsrc\s*=/i],
   ['<img src>', /<img\b[^>]*\bsrc\s*=/i],
   ['XMLHttpRequest', /\bXMLHttpRequest\b/],
   ['new WebSocket', /\bnew\s+WebSocket\b/],
@@ -89,6 +114,17 @@ for (const [name, re] of externalRules) {
   const hit = re.exec(html)
   check('无外部引用：' + name, !hit, hit ? '命中：' + String(hit[0]).slice(0, 40) : '')
 }
+const linkTags = [...markup.matchAll(/<link\b[^>]*>/gi)].map(m => m[0])
+check('样式只引同源相对 index.css（仅一个 <link rel="stylesheet">，无外链）',
+  linkTags.length === 1 && /\brel=["']stylesheet["']/i.test(linkTags[0]) && /\bhref=["']index\.css["']/i.test(linkTags[0]) &&
+  !/https?:|\/\//i.test(linkTags[0]), linkTags.join(' | ') || '无 <link>')
+const scriptSrcTags = [...markup.matchAll(/<script\b([^>]*)\bsrc\s*=\s*["']([^"']+)["']([^>]*)>/gi)].map(m => m[2])
+check('主脚本只引同源相对 index.js（无外链、无绝对路径、无 .. 遍历）',
+  scriptSrcTags.length === 1 && scriptSrcTags[0] === 'index.js' &&
+  [...markup.matchAll(/<script\b[^>]*\bsrc\s*=/gi)].length === 1, scriptSrcTags.join(' | ') || '无外链脚本')
+check('静态资源已拆分：HTML 不再内联主样式/主脚本（index.css + index.js 同目录提供）',
+  !/<style\b/i.test(markup) && /href="index\.css"/.test(markup) && /<script src="index\.js"><\/script>/.test(markup) &&
+  css.length > 0 && js.length > 0)
 /* 1.2.0：中栏官方会话视图 iframe 由 JS **动态创建/销毁**（离开页面真移除、回来重建），
    所以静态 HTML 里没有 <iframe>：这里断言「创建时 src 用相对 '/' 解析且同源」「销毁时 removeChild」。 */
 check('官方 iframe 由 JS 动态创建（静态 HTML 不硬编码 iframe，才能离开即销毁）',
@@ -103,8 +139,8 @@ const urlCalls = [...html.matchAll(/(?<![A-Za-z])url\(\s*['"]?([^'")]+)['"]?\s*\
 const badUrls = urlCalls.filter(u => !/^data:/i.test(u) && u !== '')
 check('无外链 url()', badUrls.length === 0, badUrls.join(' | ') || '共 ' + urlCalls.length + ' 个 url()，均为空或 data:')
 const hrefs = [...html.matchAll(/\bhref\s*=\s*["']([^"']*)["']/gi)].map(m => m[1])
-const badHrefs = hrefs.filter(h => !h.startsWith('#') && !/^data:/i.test(h))
-check('href 仅站内锚点 / SVG use', badHrefs.length === 0, badHrefs.join(' | ') || hrefs.length + ' 个 href')
+const badHrefs = hrefs.filter(h => !h.startsWith('#') && !/^data:/i.test(h) && h !== 'index.css')
+check('href 仅站内锚点 / SVG use（+ 同源样式表 index.css）', badHrefs.length === 0, badHrefs.join(' | ') || hrefs.length + ' 个 href')
 
 /* ---------- 3. 同源路由：四条只读 + 一条写动作 ---------- */
 const fetchArgs = [...html.matchAll(/\bfetch\s*\(\s*([^)]*)/g)].map(m => m[1].trim())
@@ -134,7 +170,7 @@ function stripRawText(text) {
 }
 const stack = []
 const tagErrors = []
-const tokens = stripRawText(html).matchAll(/<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9:-]*)([^>]*?)(\/?)\s*>/g)
+const tokens = stripRawText(markup).matchAll(/<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9:-]*)([^>]*?)(\/?)\s*>/g)
 for (const m of tokens) {
   const closing = m[1] === '/'
   const name = m[2].toLowerCase()
@@ -153,34 +189,45 @@ for (const m of tokens) {
 if (stack.length) tagErrors.push('仍开：' + stack.join(','))
 check('标签基本闭合', tagErrors.length === 0, tagErrors.join(' | ') || '栈干净')
 
-/* ---------- 5. 内联 CSS / JS ---------- */
-const styles = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
-const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
-check('内联 <style> 恰一段', styles.length === 1, '共 ' + styles.length + ' 段')
-check('内联 <script> 两段（诊断 + 主程序）且无 src', scripts.length === 2 && scripts.every(x => !/\bsrc\s*=/.test(x[1])), '共 ' + scripts.length + ' 段')
-if (styles.length === 1) {
-  const css = styles[0][1].replace(/\/\*[\s\S]*?\*\//g, '')
-  const open = (css.match(/\{/g) || []).length
-  const close = (css.match(/\}/g) || []).length
+/* ---------- 5. 同源外置 CSS / 内联诊断+注入脚本 / 外置主 JS ---------- */
+const styles = [...markup.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
+const allScriptTags = [...markup.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+const inlineScripts = allScriptTags.filter(x => !/\bsrc\s*=/.test(x[1]))
+const externalScripts = allScriptTags.filter(x => /\bsrc\s*=/.test(x[1]))
+check('HTML 不再内联 <style>（样式在 index.css）', styles.length === 0, '共 ' + styles.length + ' 段')
+check('内联 <script> 两段（错误诊断 + 写通道注入配置），主程序走 index.js',
+  inlineScripts.length === 2 && externalScripts.length === 1, '内联 ' + inlineScripts.length + ' 段 / 外链 ' + externalScripts.length + ' 段')
+{
+  const cssBody = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const open = (cssBody.match(/\{/g) || []).length
+  const close = (cssBody.match(/\}/g) || []).length
   check('CSS 花括号配平', open === close && open > 0, open + ' { / ' + close + ' }')
 }
-if (scripts.length === 1) {
-  const js = scripts[0][2]
+{
+  let inlineError = ''
+  inlineScripts.forEach((block, index) => {
+    try {
+      new Function(block[2]) // 只解析不执行
+    } catch (error) {
+      inlineError = inlineError || ('内联 #' + index + ': ' + String((error && error.message) || error))
+    }
+  })
+  check('内联 JS 语法可解析（诊断 + 注入配置）', inlineError === '', inlineError)
   let jsError = ''
   try {
     new Function(js) // 只解析不执行
   } catch (error) {
     jsError = String((error && error.message) || error)
   }
-  check('内联 JS 语法可解析', jsError === '', jsError)
-  check("JS 开启 use strict", /'use strict'|"use strict"/.test(js))
-  check('JS 有自执行入口', /\(function\s*\(\)/.test(js))
+  check('外置 JS 语法可解析（index.js）', jsError === '', jsError)
+  check("外置 JS 开启 use strict", /^\s*(?:'use strict'|"use strict")/.test(js))
+  check('外置 JS 有自执行入口', /\(function\s*\(\)/.test(js))
 }
 
 /* ---------- 6. 改名：大管家，且不再有「HTML 面板」入口名 ---------- */
 check('页面标题是「大管家」', /<title>[^<]*大管家[^<]*<\/title>/.test(html), (html.match(/<title>([^<]*)<\/title>/) || [])[1] || '')
 check('品牌名是「大管家」', /class="brand-t">大管家</.test(html))
-check('品牌副标 BUTLER CONSOLE', html.includes('BUTLER CONSOLE'))
+check('品牌副标 DSH Workspace', html.includes('DSH Workspace'))
 check('页面不再出现「HTML 面板」入口名', !html.includes('HTML 面板') && !html.includes('HTML面板'))
 check('页面不出现「快捷工作台」旧名', !html.includes('快捷工作台'))
 
@@ -283,8 +330,8 @@ check('动作通道说明在设置页', html.includes('POST api/action（白名�
 check('mock 兜底视图存在（mockView）', /function mockView\(\)/.test(html))
 check('真实数据视图存在（realView）', /function realView\(data\)/.test(html))
 check('渲染函数只有一份且接视图模型', /function renderTopology\(view\)/.test(html) && /renderTopology\(mockView\(\)\)/.test(html) && /renderTopology\(realView\(cluster\.data\)\)/.test(html))
-check('拓扑四槽位 id', ['mcloud', 'pc-ky614', 'server', 's5'].every(id => new RegExp("id:\\s*'" + id + "'").test(html)))
-check('拓扑 5 条边', (html.match(/\['(?:mcloud|pc-ky614|server|s5)',\s*'(?:mcloud|pc-ky614|server|s5)'\]/g) || []).length === 5)
+check('拓扑四槽位 id', ['cloud', 'desktop', 'server', 'tablet'].every(id => new RegExp("id:\\s*'" + id + "'").test(html)))
+check('拓扑 5 条边', (html.match(/\['(?:cloud|desktop|server|tablet)',\s*'(?:cloud|desktop|server|tablet)'\]/g) || []).length === 5)
 check('三态都落到 DOM 类上', ["'online'", "'offline'", "'unknown'"].every(s => html.includes(s)))
 check('badge 元素齐全', ['topoSource', 'topoDot', 'topoSourceText', 'topoStamp', 'topoOthers'].every(id => new RegExp('id="' + id + '"').test(stripRawText(html))))
 check('真实/兜底两种 badge 文案', html.includes('真实 · interconnect') && html.includes('mock 兜底 · 真实数据不可用'))
@@ -375,6 +422,77 @@ check('820 档不溢出（≤900px 两行布局：理由列独占一行，文本
   /\.route-reason\{grid-area:reason;white-space:normal/.test(html) &&
   /#route-h\{white-space:nowrap\}/.test(html))
 
+/* ---------- 13.3 1.4.0：frp 公网目标覆盖（设置页；GET/POST api/butler/frp） ---------- */
+check('设置页有「frp 公网目标」区块（卡片 / 表格 / 刷新按钮）',
+  /id="frpCard"/.test(html) && /id="frpTable"/.test(html) && /id="frpHint"/.test(html) &&
+  /id="frpRefresh"/.test(html) && html.includes('frp 公网目标'))
+check('写动作路由列出 POST api/butler/frp（只写 frp-targets.json）', /POST api\/butler\/frp/.test(html) && /frp-targets\.json/.test(html))
+const frpBegin = html.indexOf('/* __DSHHP_FRP_BEGIN__ */')
+const frpEnd = html.indexOf('/* __DSHHP_FRP_END__ */')
+let frpPure = null
+let frpPureError = ''
+if (frpBegin === -1 || frpEnd <= frpBegin) {
+  frpPureError = '页面里找不到 __DSHHP_FRP_BEGIN__/END 纯函数标记'
+} else {
+  try {
+    const frpCode = html.slice(frpBegin + '/* __DSHHP_FRP_BEGIN__ */'.length, frpEnd)
+    frpPure = new Function(frpCode + '\nreturn { frpRowsOf, frpPayloadOf };')()
+  } catch (error) {
+    frpPureError = String((error && error.message) || error)
+  }
+}
+const FRP_FIXTURE = {
+  peers: [
+    { name: 'server', source: 'override',
+      configured: { remoteHost: 'config.example', remotePort: 1000, mode: 'tcp' },
+      override: { remoteHost: 'tunnel.sakurafrp.cc', remotePort: 12345, mode: 'http' },
+      effective: { remoteHost: 'tunnel.sakurafrp.cc', remotePort: 12345, mode: 'http' } },
+    { name: 'mcloud', source: 'config',
+      configured: { remoteHost: 'm.example', remotePort: 2000, mode: 'https' },
+      override: null,
+      effective: { remoteHost: 'm.example', remotePort: 2000, mode: 'https' } },
+    { name: 'empty', source: 'none', configured: null, override: null, effective: null },
+  ],
+}
+let frpRows = []
+let frpPayloadSave = null
+let frpPayloadClear = null
+let frpPayloadBad = null
+try {
+  if (frpPure) {
+    frpRows = frpPure.frpRowsOf(FRP_FIXTURE)
+    frpPayloadSave = frpPure.frpPayloadOf('server', { host: ' tunnel.sakurafrp.cc ', port: '12345', mode: 'http' })
+    frpPayloadClear = frpPure.frpPayloadOf('server', { clear: true })
+    frpPayloadBad = frpPure.frpPayloadOf('server', { host: '', port: '12345', mode: 'http' })
+  }
+} catch (error) {
+  frpPureError = frpPureError || String((error && error.message) || error)
+}
+check('frp 目标表格行数 = 快照 peers 数（纯函数实测：3 peer → 3 行，来源与回填如实）',
+  frpPureError === '' && frpRows.length === FRP_FIXTURE.peers.length &&
+  frpRows.map(row => row.name).join(',') === 'server,mcloud,empty' &&
+  frpRows[0].source === 'override' && frpRows[0].host === 'tunnel.sakurafrp.cc' && frpRows[0].port === '12345' &&
+  frpRows[0].hasOverride === true && frpRows[1].sourceText === '配置文件' && frpRows[1].hasOverride === false &&
+  frpRows[2].effectiveText === '未设置' && frpRows[2].host === '',
+  frpPureError || ('rows=' + frpRows.length))
+check('frp 表单纯函数：保存带 host/port/mode，清除发 null，空地址不误当清除',
+  frpPureError === '' &&
+  frpPayloadSave.ok === true &&
+  frpPayloadSave.payload.devices.server.remoteHost === 'tunnel.sakurafrp.cc' &&
+  frpPayloadSave.payload.devices.server.remotePort === 12345 &&
+  frpPayloadSave.payload.devices.server.mode === 'http' &&
+  frpPayloadClear.ok === true && frpPayloadClear.payload.devices.server === null &&
+  frpPayloadBad.ok === false && /公网地址不能为空/.test(frpPayloadBad.reason),
+  frpPureError || 'payload mismatch')
+check('frp 保存走 POST api/butler/frp（同源、带注入 token、不假装即时生效）',
+  /fetchJson\('api\/butler\/frp'/.test(html) && /fetch\('api\/butler\/frp'/.test(html) &&
+  /method: 'POST'/.test(html) && /'x-butler-write-token': INJECTED_WRITE\.token/.test(html) &&
+  /承载层异步重连/.test(html) && /function saveFrpTarget\(/.test(html) && /function initFrpSettings\(/.test(html) &&
+  /row\.setAttribute\('data-device', view\.name\)/.test(html))
+check('frp 卡片 900px 以下不溢出（grid 两行布局、文本列 minmax(0,…)）',
+  /@media \(max-width:900px\)\{[\s\S]{0,900}\.frp-row\{grid-template-columns:minmax\(84px,1fr\) minmax\(120px,1\.3fr\) 68px 96px/.test(html) &&
+  /\.frp-msg\{min-width:0;/.test(html) && /#frp-h\{white-space:nowrap\}/.test(html))
+
 /* ---------- 13.5 一行细状态条（0.8.0，替代 0.5.0 三问条主位） ---------- */
 check('细状态条容器在（statusBar + 展开按钮 + 详情面板）', /id="statusBar"/.test(html) && /id="statusToggle"/.test(html) && /id="statusDetail"/.test(html) && /aria-label="状态条/.test(html))
 check('细状态条高度 36–44px（min-height:40px / max-height:44px 且无大块 padding）', /\.sb-main\{[^}]*min-height:40px;[^}]*max-height:44px/.test(html) || /min-height:40px;max-height:44px/.test(html) || /\.sb-main\{[^}]*min-height:40px[^}]*max-height:44px/.test(html))
@@ -428,7 +546,11 @@ check('设置页写清告警路由只读与限制', /api\/alerts（TRAIL 规则�
 check('M0 会话清单：路由 + 响应校验 + binding', /fetchJson\('api\/butler\/sessions'/.test(html) && /function isButlerPayload\(/.test(html) && /binding\.resolvedBy/.test(html))
 check('M0 会话选择器（选项来自会话清单 + 自动绑定项）', /id="sessionPick"/.test(html) && /自动（配置 \/ 最近根会话）/.test(html) && /function renderSessionPicker\(/.test(html) && /<optgroup/.test(html))
 check('M1 对话响应校验 + 窗口参数', /function isDialogPayload\(/.test(html) && /function dialogQuery\(/.test(html) && /DIALOG_LIMIT/.test(html) && /sessionId/.test(html))
-check('写通道三层闸门：token 注入 + allowWrite + 只认专属会话', /const INJECTED_WRITE = \/\*__DSH_PANEL_WRITE__\*\/null/.test(html) && /injected\.allowWrite !== true/.test(html) && /binding\.resolvedBy !== 'config'/.test(html) && /function writeChannelState\(/.test(html))
+check('写通道三层闸门：token 注入 + allowWrite + 只认专属会话',
+  /window\.__DSH_PANEL_WRITE__ = \/\*__DSH_PANEL_WRITE__\*\/null;/.test(markup) &&
+  /const INJECTED_WRITE = .*window\.__DSH_PANEL_WRITE__/.test(js) &&
+  !/const INJECTED_WRITE = \/\*__DSH_PANEL_WRITE__\*\/null/.test(js) &&
+  /injected\.allowWrite !== true/.test(html) && /binding\.resolvedBy !== 'config'/.test(html) && /function writeChannelState\(/.test(html))
 check('写通道默认禁用并写明原因（禁用态不假装能发）', /id="prompt"[^>]*disabled/.test(html) && /id="sendBtn"[^>]*disabled/.test(html) && /写通道不可用：/.test(html) && /id="composerRoTag"/.test(html))
 check('每次发送二次确认（没有「不再提醒」）', /id="confirmMask"/.test(html) && /id="confirmSend"/.test(html) && /id="confirmCancel"/.test(html) && /function openSayConfirm\(/.test(html) && /function sendButlerSay\(/.test(html) && /event\.key === 'Enter' && !event\.shiftKey/.test(html) && /mask\.addEventListener\('click'/.test(html))
 check('二次确认文案写明会花钱/写历史', /消耗模型额度/.test(html) && /写入对话历史/.test(html) && /不做催办 \/ 中断 \/ 归档/.test(html))
@@ -458,7 +580,7 @@ check('1.3.0 真会话桥超时兜底（点了没反应必给提示，不静默�
   /OPEN_SESSION_TIMEOUT_MS = 8000/.test(html) && /PIN_SESSION_TIMEOUT_MS = 8000/.test(html) &&
   /秒内没响应动作/.test(html) && /pendingClientActions/.test(html))
 check('切到别的会话只读查看（写通道只对专属会话）', /当前查看的是其它会话（只读）/.test(html) && /手动选择 · 只读/.test(html) && /当前是自动绑定：写通道只对配置里的专属大管家会话生效/.test(html))
-check('空/不可用诚实提示（找不到会话不编对话）', /真实对话路由尚未加载/.test(html) && /对话不可用：/.test(html) && /该会话还没有消息/.test(html) && /不显示任何示例对话/.test(html))
+check('空/不可用诚实提示（找不到会话不编对话）', /真实对话路由尚未加载/.test(html) && /对话不可用：/.test(html) && /该会话还没有消息/.test(html) && /会话暂不可用/.test(html) && /if \(list\.innerHTML !== ''\) list\.innerHTML = ''/.test(html))
 check('顶部显示绑定会话标题与真实状态点', /id="sessTitle"/.test(html) && /id="dlgStateText"/.test(html) && /id="dlgDot"/.test(html) && /id="bindMode"/.test(html) && /function renderDialogHeader\(/.test(html))
 check('轮询：M0 10 秒 / M1 2 秒且隐藏页跳过', /BUTLER_POLL_MS = 10000/.test(html) && /DIALOG_POLL_MS = 2000/.test(html) && /state\.dialog\.kind !== 'real'/.test(html) && /document\.hidden/.test(html))
 check('对话计数与工具数进 composer 状态条', /id="pillDialog"/.test(html) && /'消息 ' \+/.test(html) && /' · 工具 ' \+/.test(html))
@@ -536,7 +658,7 @@ check('附件按钮明确禁用（本轮仅文本，无 hover 假象）', /id="a
 
 /* ---------- 13.12 0.9.3：dialog 重建统一 + stream 兜底（真机换会话红条 hotfix） ---------- */
 check('dialog 重建统一走 resetDialogState（页面无裸 state.dialog = { 赋值）', !/state\.dialog = \{/.test(html) && /function resetDialogState\(patch\)/.test(html) && /live: null/.test(html) && /stream: previous\.stream/.test(html))
-check('resetDialogState 同时兜住 live 与 stream（不再漏字段）', /live: null,\n      stream: previous\.stream/.test(html) && /patch\.stream === null/.test(html) && /function freshDialogStream\(/.test(html))
+check('resetDialogState 同时兜住 live 与 stream（不再漏字段）', /live: null,\s+stream: previous\.stream/.test(html) && /patch\.stream === null/.test(html) && /function freshDialogStream\(/.test(html))
 check('stream 读取容错：dialogStreamOf + renderDialogHeader/轮询/可见性三处防御', /function dialogStreamOf\(/.test(html) && /dialogStreamOf\(\)\.kind = kind/.test(html) && /streamBadge\(\(state\.dialog\.stream && state\.dialog\.stream\.kind\) \|\| 'off'\)/.test(html) && /state\.dialog\.stream \|\| freshDialogStream\(\)/.test(html) && /dialogStreamOf\(\)\.suppressUntil = 0/.test(html))
 check('会话选择器切会话：先关流再给全新 stream（本次触发点）', /closeDialogStream\('switch'\)/.test(html) && /resetDialogState\(\{ target: target, stream: null \}\)/.test(html))
 
@@ -652,7 +774,7 @@ check('宽度断点不藏官方视图 / 官方底部栏（≤980 / ≤1200 只�
   /\.official-frame\{flex:1 1 auto/.test(html))
 check('重建态是轻量加载而非降级（idle=暂停；loading=加载行；超预算才降级）',
   /mode === 'idle'/.test(html) && /官方视图暂停/.test(html) &&
-  /正在加载官方会话视图（同源 iframe）…/.test(html))
+  /正在连接桌面端会话…/.test(html))
 check('真机诊断落 localStorage["dshhp:diag"]（origin/frame-src/mode/reason/inputs/frame 现场，不含 token）',
   /dshhp:diag:last/.test(html) && /function officialDiagRecord\(/.test(html) && /function officialDiagAppend\(/.test(html) &&
   /\[3000, 8000, 25000\]/.test(html) && /officialRedactUrl/.test(html) &&
@@ -700,7 +822,12 @@ const pluginRoot = resolve(dirname(self), '..')
 const relFile = abs.startsWith(pluginRoot + sep)
   ? abs.slice(pluginRoot.length + 1).split(sep).join('/')
   : abs
-const summary = { file: relFile, bytes, sha256, checks: checks.length, failed: failed.length, pass: failed.length === 0, results: checks }
+const filesMeta = {
+  'index.html': { bytes: Buffer.byteLength(markup, 'utf8'), sha256: createHash('sha256').update(Buffer.from(markup, 'utf8')).digest('hex') },
+  'index.css': { bytes: Buffer.byteLength(cssText, 'utf8'), sha256: createHash('sha256').update(Buffer.from(cssText, 'utf8')).digest('hex') },
+  'index.js': { bytes: Buffer.byteLength(jsText, 'utf8'), sha256: createHash('sha256').update(Buffer.from(jsText, 'utf8')).digest('hex') },
+}
+const summary = { file: relFile, files: filesMeta, bytes, sha256, checks: checks.length, failed: failed.length, pass: failed.length === 0, results: checks }
 if (jsonAt) await writeFile(jsonAt, JSON.stringify(summary, null, 2), 'utf8')
 
 const padName = s => String(s).padEnd(46, ' ')
